@@ -2,32 +2,90 @@
 
 set -e -u -o pipefail
 
+REMOTE="${REMOTE:-origin}"
+BRANCH="${BRANCH:-main}"
+MODULE="kkn.fi/vanity"
+NAME=$(basename "$0")
+
 function usage() {
-	local name
-	name=$(basename "$0")
-	echo "$name: Publish new version" 1>&2
-	echo "Usage: $name [-h] semver" 1>&2
+	echo "$NAME: Tag and publish a new version of $MODULE" 1>&2
+	echo "Usage: $NAME [-h] [-n] semver" 1>&2
 	echo "	-h Show help" 1>&2
-	echo "Example: $name 0.2.7" 1>&2
+	echo "	-n Dry run: validate only, do not tag or push" 1>&2
+	echo "Example: $NAME 0.2.7" 1>&2
 }
 
-while getopts "h" arg; do
+function die() {
+	echo "$NAME: error: $*" 1>&2
+	exit 1
+}
+
+dryrun=false
+while getopts "hn" arg; do
 	case $arg in
+	n) # Dry run
+		dryrun=true
+	;;
 	h|*) # Show help
 		usage
 		exit 1
 	;;
 	esac
 done
-
-./release-git-validate.bash
+shift $((OPTIND - 1))
 
 version="${1-}"
 if test -z "$version"; then
 	usage
 	exit 1
 fi
+# Accept both 1.2.3 and v1.2.3.
+version="${version#v}"
+tag="v${version}"
 
-./release-validate-semver.bash "$version"
+# Semantic Versioning 2.0.0, e.g. 1.2.3, 1.2.3-rc.1, 1.2.3+build.5
+SEMVER_NUM='(0|[1-9][0-9]*)'
+SEMVER_ID='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
+SEMVER_RE="^${SEMVER_NUM}\\.${SEMVER_NUM}\\.${SEMVER_NUM}(-${SEMVER_ID}(\\.${SEMVER_ID})*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
+if ! [[ "$version" =~ $SEMVER_RE ]]; then
+	die "version '$version' does not match the semver scheme 'X.Y.Z(-PRERELEASE)(+BUILD)'"
+fi
 
-./release-git-tag.bash "$version"
+# Unstaged, staged and untracked changes all count as dirty.
+if ! git diff --quiet || ! git diff --cached --quiet || test -n "$(git status --porcelain=v1)"; then
+	die "git workspace is dirty"
+fi
+
+current_branch=$(git rev-parse --abbrev-ref HEAD)
+if test "$current_branch" != "$BRANCH"; then
+	die "wrong branch '$current_branch', release must be made from '$BRANCH'"
+fi
+
+if git rev-parse -q --verify "refs/tags/${tag}" >/dev/null; then
+	die "tag '$tag' exists locally"
+fi
+if git ls-remote --exit-code --tags "$REMOTE" "refs/tags/${tag}" >/dev/null; then
+	die "tag '$tag' exists in '$REMOTE'"
+fi
+
+if ! git fetch --quiet "$REMOTE" "$BRANCH"; then
+	die "could not fetch '$BRANCH' from '$REMOTE'"
+fi
+local_head=$(git rev-parse HEAD)
+remote_head=$(git rev-parse FETCH_HEAD)
+if test "$local_head" != "$remote_head"; then
+	echo "$NAME: error: local '$BRANCH' (${local_head:0:7}) is not in sync with '$REMOTE/$BRANCH' (${remote_head:0:7})" 1>&2
+	echo "$NAME: hint: run 'git pull --ff-only $REMOTE $BRANCH' or push local commits through a pull request" 1>&2
+	exit 1
+fi
+
+go vet ./...
+go test ./...
+
+if $dryrun; then
+	echo "$NAME: dry run: would tag ${local_head:0:7} as '$tag' and push it to '$REMOTE'" 1>&2
+	exit 0
+fi
+
+git tag --annotate --message="Release ${MODULE} ${tag}" "$tag"
+git push "$REMOTE" "refs/tags/${tag}"

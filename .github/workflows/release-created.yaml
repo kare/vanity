@@ -7,7 +7,25 @@ on:
     types:
       - created
 jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Verify tag points to a commit on main
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          COMMIT=$(git rev-parse "refs/tags/${TAG}^{commit}")
+          if ! git merge-base --is-ancestor "$COMMIT" origin/main; then
+            echo "::error::Tag $TAG ($COMMIT) is not on main"
+            exit 1
+          fi
   released:
+    needs: verify
     uses: kare/github/.github/workflows/go-release.yaml@main
     with:
       go_module_path: kkn.fi/vanity
