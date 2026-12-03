@@ -64,7 +64,12 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			h.indexPageHandler.ServeHTTP(w, r)
 			return
 		}
-		DefaultIndexPageHandler(h.static.path+"/index.html").ServeHTTP(w, r)
+		if h.static != nil {
+			DefaultIndexPageHandler(h.static.path+"/index.html").ServeHTTP(w, r)
+			return
+		}
+		http.NotFound(w, r)
+		return
 	}
 
 	if r.URL.Path == "/robots.txt" {
