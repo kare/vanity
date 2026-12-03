@@ -79,18 +79,23 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Respond to Go tool with vcs info meta tag
 	if r.FormValue("go-get") == "1" {
 		path := r.URL.Path
+		prefix := "/"
 		const cmd = "/cmd/"
 		if strings.HasPrefix(r.URL.Path, cmd) {
 			path = path[len(cmd):]
+			prefix = cmd
 		}
 		vcsroot := h.vcsURL
+		// The import prefix must name the repository root, not the requested
+		// subpackage: go get verifies it by fetching the root's meta tag.
+		importRoot := strings.TrimSuffix(domain+prefix, "/")
 		shortPath := pathComponents(path)
 		stripSubPackagesFromPath := len(shortPath) > 0
 		if stripSubPackagesFromPath {
 			vcsroot = h.vcsURL + shortPath[0]
+			importRoot = domain + prefix + shortPath[0]
 		}
 
-		importRoot := strings.TrimSuffix(domain+r.URL.Path, "/")
 		metaTag := fmt.Sprintf(`<meta name="go-import" content="%v %v %v">`, importRoot, h.vcs, vcsroot)
 		if _, err := w.Write([]byte(metaTag)); err != nil {
 			h.log.Printf("vanity: i/o error writing go tool http response: %v", err)
