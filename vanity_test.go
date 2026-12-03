@@ -433,6 +433,55 @@ func TestGoTool(t *testing.T) {
 	}
 }
 
+func TestGoToolEscapesMetaTag(t *testing.T) {
+	tests := []struct {
+		name string
+		url  string
+		host string
+	}{
+		{
+			name: "path",
+			url:  `https://kkn.fi/x%22%3E%3Cscript%3Ealert(1)%3C/script%3E?go-get=1`,
+		},
+		{
+			name: "host header",
+			url:  "https://kkn.fi/vanity?go-get=1",
+			host: `evil.example"><script>alert(1)</script>`,
+		},
+	}
+	for _, test := range tests {
+		test := test
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, test.url, nil)
+			if test.host != "" {
+				req.Host = test.host
+			}
+			srv.ServeHTTP(rec, req)
+			res := rec.Result()
+			body, _ := io.ReadAll(res.Body)
+			if strings.Contains(string(body), "<script>") {
+				t.Errorf("expected request values to be escaped, but got:\n%s", body)
+			}
+			if !strings.Contains(string(body), "&#34;&gt;&lt;script&gt;") {
+				t.Errorf("expected escaped value in body, but got:\n%s", body)
+			}
+			if ct := res.Header.Get("Content-Type"); ct != "text/html; charset=utf-8" {
+				t.Errorf("expected text/html content type, but got %q", ct)
+			}
+		})
+	}
+}
+
 func TestStaticDir(t *testing.T) {
 	tests := []struct {
 		name string
