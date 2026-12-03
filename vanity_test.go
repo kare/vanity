@@ -381,13 +381,25 @@ func TestGoTool(t *testing.T) {
 			path:   "/pkgabc/sub/foo?go-get=1",
 			vcs:    "git",
 			vcsURL: "https://github.com/kare",
-			result: "kkn.fi/pkgabc/sub/foo git https://github.com/kare/pkgabc",
+			result: "kkn.fi/pkgabc git https://github.com/kare/pkgabc",
 		},
 		{
 			path:   "/pkgabc/sub/foo/?go-get=1",
 			vcs:    "git",
 			vcsURL: "https://github.com/kare",
-			result: "kkn.fi/pkgabc/sub/foo git https://github.com/kare/pkgabc",
+			result: "kkn.fi/pkgabc git https://github.com/kare/pkgabc",
+		},
+		{
+			path:   "/pkgabc/sub?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/pkgabc git https://github.com/kare/pkgabc",
+		},
+		{
+			path:   "/cmd/kkn.fi-srv/internal/foo?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/cmd/kkn.fi-srv git https://github.com/kare/kkn.fi-srv",
 		},
 	}
 	for _, test := range tests {
