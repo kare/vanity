@@ -196,6 +196,77 @@ func TestIndexPageNotFound(t *testing.T) {
 	}
 }
 
+func TestIndexPageWithoutStaticDir(t *testing.T) {
+	tests := []struct {
+		name         string
+		url          string
+		moduleServer string
+	}{
+		{
+			name: "with trailing slash",
+			url:  "https://kkn.fi/",
+		},
+		{
+			name: "without trailing slash",
+			url:  "https://kkn.fi",
+		},
+		{
+			name:         "github module server",
+			url:          "https://kkn.fi/",
+			moduleServer: "https://github.com/kare",
+		},
+	}
+	for _, test := range tests {
+		test := test
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, test.url, nil)
+			opts := []vanity.Option{
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			}
+			if test.moduleServer != "" {
+				opts = append(opts, vanity.ModuleServerURL(test.moduleServer))
+			}
+			srv, err := vanity.NewHandlerWithOptions(opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			srv.ServeHTTP(rec, req)
+			res := rec.Result()
+			if res.StatusCode != http.StatusNotFound {
+				t.Errorf("%v: expected response status 404, but got %v", test.name, res.StatusCode)
+			}
+		})
+	}
+}
+
+func TestIndexPageDoesNotFallThrough(t *testing.T) {
+	// The GitHub module server redirect cannot handle the root path, so
+	// falling through from the index page to the redirect would panic.
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "https://kkn.fi/", nil)
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.StaticDir("testdata", "/.static/"),
+		vanity.ModuleServerURL("https://github.com/kare"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.ServeHTTP(rec, req)
+	res := rec.Result()
+	if res.StatusCode != http.StatusOK {
+		t.Errorf("expected response status 200, but got %v", res.StatusCode)
+	}
+	body, _ := io.ReadAll(res.Body)
+	if !strings.Contains(string(body), "<p>homepage</p>") {
+		t.Errorf("expected index page body, but got:\n%s", body)
+	}
+}
+
 func TestBrowserGoDoc(t *testing.T) {
 	tests := []struct {
 		path         string
