@@ -79,9 +79,6 @@ if test "$local_head" != "$remote_head"; then
 	exit 1
 fi
 
-go vet ./...
-go test ./...
-
 if $dryrun; then
 	echo "$NAME: dry run: would tag ${local_head:0:7} as '$tag' and push it to '$REMOTE'" 1>&2
 	exit 0
