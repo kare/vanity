@@ -84,23 +84,15 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	// Respond to Go tool with vcs info meta tag
 	if r.FormValue("go-get") == "1" {
-		path := r.URL.Path
-		prefix := "/"
-		const cmd = "/cmd/"
-		if strings.HasPrefix(r.URL.Path, cmd) {
-			path = path[len(cmd):]
-			prefix = cmd
+		prefix, repo, ok := repoRoot(r.URL.Path)
+		if !ok {
+			http.NotFound(w, r)
+			return
 		}
-		vcsroot := h.vcsURL
+		vcsroot := h.vcsURL + repo
 		// The import prefix must name the repository root, not the requested
 		// subpackage: go get verifies it by fetching the root's meta tag.
-		importRoot := strings.TrimSuffix(domain+prefix, "/")
-		shortPath := pathComponents(path)
-		stripSubPackagesFromPath := len(shortPath) > 0
-		if stripSubPackagesFromPath {
-			vcsroot = h.vcsURL + shortPath[0]
-			importRoot = domain + prefix + shortPath[0]
-		}
+		importRoot := domain + prefix + repo
 
 		// The path and, without Domain(), the host come from the request:
 		// escape them so they cannot break out of the attribute.
@@ -114,8 +106,30 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// Redirect browsers to Go module site.
-	url := h.browserURL(domain, r.URL.Path)
+	_, repo, ok := repoRoot(r.URL.Path)
+	if !ok {
+		http.NotFound(w, r)
+		return
+	}
+	url := h.browserURL(domain, r.URL.Path, repo)
 	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
+}
+
+// repoRoot splits a request path into the import path prefix ("/" or
+// "/cmd/") and the repository name, which is the first path component after
+// the prefix. ok is false when the path names no repository.
+func repoRoot(path string) (prefix, repo string, ok bool) {
+	prefix = "/"
+	const cmd = "/cmd/"
+	if strings.HasPrefix(path, cmd) {
+		path = path[len(cmd):]
+		prefix = cmd
+	}
+	components := pathComponents(path)
+	if len(components) == 0 {
+		return "", "", false
+	}
+	return prefix, components[0], true
 }
 
 func pathComponents(path string) []string {
@@ -125,14 +139,13 @@ func pathComponents(path string) []string {
 	return strings.FieldsFunc(path, f)
 }
 
-func (h *handler) browserURL(domain, path string) string {
+func (h *handler) browserURL(domain, path, repo string) string {
 	// domain = kkn.fi
 	// path = /foo/bar
+	// repo = foo
 
 	if strings.HasPrefix(h.moduleServerURL, mGitHub) {
-		pkg := path
-		components := pathComponents(pkg)
-		return stripSuffixSlash(h.moduleServerURL) + "/" + components[len(components)-1]
+		return stripSuffixSlash(h.moduleServerURL) + "/" + repo
 	}
 	switch h.moduleServerURL {
 	case mPkgGoDev:
