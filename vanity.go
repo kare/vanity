@@ -238,6 +238,8 @@ func ModuleServerURL(moduleServerURL string) Option {
 	}
 }
 
+// ErrNotReadable is returned by StaticDir when the directory is not readable
+// and searchable (r-x) by user, group and others.
 var ErrNotReadable = errors.New("vanity: static dir path directory is not readable")
 
 // StaticDir serves a file system directory over HTTP. Given path is the local
@@ -252,23 +254,10 @@ func StaticDir(path, URLPath string) Option {
 		if !info.IsDir() {
 			return errors.New("vanity: static dir path is not a directory")
 		}
-		const (
-			read = 4
-			// write = 2
-			// exec = 1
-		)
-		const (
-			readUser  = read << 6
-			readGroup = read << 3
-			readOther = read << 0
-		)
-		if info.Mode().Perm()&readOther == 0 {
-			return ErrNotReadable
-		}
-		if info.Mode().Perm()&readGroup == 0 {
-			return ErrNotReadable
-		}
-		if info.Mode().Perm()&readUser == 0 {
+		// The server must be able to list the directory (read) and open files
+		// in it (exec, i.e. search) for user, group and others.
+		const readAndSearch = 0o555
+		if info.Mode().Perm()&readAndSearch != readAndSearch {
 			return ErrNotReadable
 		}
 		dir := http.Dir(path)
