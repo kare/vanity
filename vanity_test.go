@@ -628,6 +628,20 @@ func TestRobotsTxt(t *testing.T) {
 	}
 }
 
+func TestRobotsTxtDefaultWithoutOption(t *testing.T) {
+	srv, err := vanity.NewHandlerWithOptions()
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "https://kkn.fi/robots.txt", nil)
+	srv.ServeHTTP(rec, req)
+	body, _ := io.ReadAll(rec.Result().Body)
+	if string(body) != vanity.DefaultRobotsTxt {
+		t.Errorf("expecting default robots.txt:\n'%v', but got:\n'%s'", vanity.DefaultRobotsTxt, body)
+	}
+}
+
 func ExampleHandler() {
 	errorLog := log.New(os.Stderr, "vanity: ", log.Ldate|log.Ltime|log.LUTC)
 	srv, err := vanity.NewHandlerWithOptions(
