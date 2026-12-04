@@ -24,7 +24,6 @@ jobs:
             echo "::error::Tag $TAG ($COMMIT) is not on main"
             exit 1
           fi
-  # Inlined from kare/github/.github/workflows/go-release.yaml@319b521.
   go-release:
     name: Update Go Module Index
     needs: verify

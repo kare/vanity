@@ -9,11 +9,8 @@ on:
   pull_request:
     branches:
       - main
-# Inlined from kare/github/.github/workflows/go-pkg-ci.yaml@319b521.
 jobs:
   build:
-    # "ci / Build" keeps the check name "ci / Build (ubuntu-latest)" that the
-    # "Protect main" ruleset requires (it was the reusable workflow's name).
     name: ci / Build
     runs-on: ${{ matrix.os }}
     continue-on-error: true
