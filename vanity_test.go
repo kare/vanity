@@ -50,7 +50,6 @@ func TestHTTPMethodsSupport(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.method, func(t *testing.T) {
 			t.Parallel()
 
@@ -89,7 +88,6 @@ func TestDomainOptionGoTool(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -132,7 +130,6 @@ func TestDomainOptionBrowserGoDoc(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -173,7 +170,6 @@ func TestIndexPageNotFound(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -217,7 +213,6 @@ func TestIndexPageWithoutStaticDir(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -330,7 +325,6 @@ func TestBrowserGoDoc(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.path, func(t *testing.T) {
 			t.Parallel()
 
@@ -369,7 +363,6 @@ func TestPathWithoutRepository(t *testing.T) {
 		{name: "go tool cmd only", path: "/cmd/?go-get=1"},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -452,7 +445,6 @@ func TestGoTool(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.path, func(t *testing.T) {
 			t.Parallel()
 
@@ -499,7 +491,6 @@ func TestGoToolEscapesMetaTag(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -546,7 +537,6 @@ func TestStaticDir(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -598,7 +588,6 @@ func TestRobotsTxt(t *testing.T) {
 		},
 	}
 	for _, test := range tests {
-		test := test
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
 

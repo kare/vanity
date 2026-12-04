@@ -47,8 +47,7 @@ func TestStaticDirPermissionsIntegration(t *testing.T) {
 		{name: "all read and exec permissions", permissions: 0555, wantErr: false},
 		{name: "typical permissions", permissions: 0755, wantErr: false},
 	}
-	for _, test := range tests {
-		testCase := test
+	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
@@ -115,8 +114,7 @@ func TestStaticDirIntegration(t *testing.T) {
 			wantErr: true,
 		},
 	}
-	for _, test := range tests {
-		testCase := test
+	for _, testCase := range tests {
 		t.Run(testCase.name, func(t *testing.T) {
 			t.Parallel()
 
