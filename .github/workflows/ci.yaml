@@ -9,17 +9,21 @@ on:
   pull_request:
     branches:
       - main
+# A new push to a pull request cancels its older runs; runs on main finish.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
-    name: ci / Build
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os:
-          - ubuntu-latest
+    # The "Protect main" ruleset requires this check by name: "Build".
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v6.0.2
-      - uses: actions/setup-go@v6.1.0
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
         with:
           go-version-file: go.mod
           check-latest: true
@@ -44,7 +48,7 @@ jobs:
           go tool cover -func $coverage_file
           go tool cover -html $coverage_file -o "$RUNNER_TEMP/unit-test-coverage.html"
       - name: Upload unit test coverage report
-        uses: actions/upload-artifact@v5.0.0
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: unit-test-coverage
           path: ${{ runner.temp }}/unit-test-coverage.html
@@ -55,23 +59,21 @@ jobs:
           go tool cover -func $coverage_file
           go tool cover -html $coverage_file -o "$RUNNER_TEMP/integration-test-coverage.html"
       - name: Upload integration test coverage report
-        uses: actions/upload-artifact@v5.0.0
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: integration-test-coverage
           path: ${{ runner.temp }}/integration-test-coverage.html
-      - name: Build with race detector
-        run: go build -race
-      - name: Run unit tests with race detector
+      - name: Run tests with race detector
         run: go test -race ./...
       - name: Run vet
         run: go vet ./...
       - name: Run staticcheck
-        uses: dominikh/staticcheck-action@v1.4.0
+        uses: dominikh/staticcheck-action@v1.4.1
         with:
+          # The newest staticcheck that builds with go.mod's Go 1.24;
+          # 2026.1 needs Go 1.25 and 2026.2 needs Go 1.26.
           version: 2025.1.1
           install-go: false
-      - name: Check source is go fmted
-        run: diff -u <(gofmt -d ./) <(echo -n)
       - name: Check source is go fmt simplified
         run: diff -u <(gofmt -s -d ./) <(echo -n)
       - name: Check running go mod tidy doesn't generate changes

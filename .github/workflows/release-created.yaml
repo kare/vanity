@@ -11,11 +11,13 @@ jobs:
   verify:
     name: Verify
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
       - name: Verify tag points to a commit on main
         env:
           TAG: ${{ github.event.release.tag_name }}
@@ -29,6 +31,7 @@ jobs:
     name: Update Go Module Index
     needs: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       # Requesting the version from the module proxy adds it to the module
       # index and to pkg.go.dev (https://pkg.go.dev/about#adding-a-package).
