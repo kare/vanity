@@ -8,10 +8,10 @@ MODULE="kkn.fi/vanity"
 NAME=$(basename "$0")
 
 function usage() {
-	echo "$NAME: Tag and publish a new version of $MODULE" 1>&2
+	echo "$NAME: Tag $MODULE, push the tag and create a GitHub release" 1>&2
 	echo "Usage: $NAME [-h] [-n] semver" 1>&2
 	echo "	-h Show help" 1>&2
-	echo "	-n Dry run: validate only, do not tag or push" 1>&2
+	echo "	-n Dry run: validate and show the release notes, do not tag or push" 1>&2
 	echo "Example: $NAME 0.2.7" 1>&2
 }
 
@@ -51,6 +51,14 @@ if ! [[ "$version" =~ $SEMVER_RE ]]; then
 	die "version '$version' does not match the semver scheme 'X.Y.Z(-PRERELEASE)(+BUILD)'"
 fi
 
+# The GitHub release is created with the GitHub CLI; check it before tagging.
+if ! command -v gh >/dev/null; then
+	die "GitHub CLI 'gh' not found"
+fi
+if ! gh auth status >/dev/null 2>&1; then
+	die "GitHub CLI is not authenticated, run 'gh auth login'"
+fi
+
 # Unstaged, staged and untracked changes all count as dirty.
 if ! git diff --quiet || ! git diff --cached --quiet || test -n "$(git status --porcelain=v1)"; then
 	die "git workspace is dirty"
@@ -80,9 +88,20 @@ if test "$local_head" != "$remote_head"; then
 fi
 
 if $dryrun; then
-	echo "$NAME: dry run: would tag ${local_head:0:7} as '$tag' and push it to '$REMOTE'" 1>&2
+	echo "$NAME: dry run: would tag ${local_head:0:7} as '$tag', push it to '$REMOTE' and create a GitHub release with these notes:" 1>&2
+	# Release notes are generated from pull request labels (.github/release.yml).
+	gh api --method POST "repos/{owner}/{repo}/releases/generate-notes" \
+		-f tag_name="$tag" -f target_commitish="$local_head" --jq .body
 	exit 0
 fi
 
 git tag --annotate --message="Release ${MODULE} ${tag}" "$tag"
 git push "$REMOTE" "refs/tags/${tag}"
+
+# Release notes are generated from pull request labels (.github/release.yml).
+# Creating the release starts the "Release created" workflow.
+if ! gh release create "$tag" --verify-tag --title "$tag" --generate-notes; then
+	echo "$NAME: error: tag '$tag' was pushed, but the GitHub release was not created" 1>&2
+	echo "$NAME: hint: run 'gh release create $tag --verify-tag --title $tag --generate-notes'" 1>&2
+	exit 1
+fi
