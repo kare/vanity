@@ -3,6 +3,7 @@ package vanity
 import (
 	"errors"
 	"fmt"
+	"html"
 	"log"
 	"net/http"
 	"os"
@@ -101,7 +102,11 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			importRoot = domain + prefix + shortPath[0]
 		}
 
-		metaTag := fmt.Sprintf(`<meta name="go-import" content="%v %v %v">`, importRoot, h.vcs, vcsroot)
+		// The path and, without Domain(), the host come from the request:
+		// escape them so they cannot break out of the attribute.
+		content := html.EscapeString(fmt.Sprintf("%v %v %v", importRoot, h.vcs, vcsroot))
+		metaTag := fmt.Sprintf(`<meta name="go-import" content="%v">`, content)
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		if _, err := w.Write([]byte(metaTag)); err != nil {
 			h.log.Printf("vanity: i/o error writing go tool http response: %v", err)
 		}
