@@ -318,6 +318,16 @@ func TestBrowserGoDoc(t *testing.T) {
 			moduleServer: "https://github.com/kare/",
 			result:       "https://github.com/kare/vanity",
 		},
+		{
+			path:         "/pkgabc/sub/foo",
+			moduleServer: "https://github.com/kare",
+			result:       "https://github.com/kare/pkgabc",
+		},
+		{
+			path:         "/cmd/healthcheck/internal/probe",
+			moduleServer: "https://github.com/kare",
+			result:       "https://github.com/kare/healthcheck",
+		},
 	}
 	for _, test := range tests {
 		test := test
@@ -341,6 +351,45 @@ func TestBrowserGoDoc(t *testing.T) {
 			body, _ := io.ReadAll(res.Body)
 			if !strings.Contains(string(body), test.result) {
 				t.Errorf("expecting\n%v be contained in\n%v", test.result, string(body))
+			}
+		})
+	}
+}
+
+func TestPathWithoutRepository(t *testing.T) {
+	tests := []struct {
+		name         string
+		path         string
+		moduleServer string
+	}{
+		{name: "browser empty path, pkg.go.dev", path: "//"},
+		{name: "browser empty path, github", path: "//", moduleServer: "https://github.com/kare"},
+		{name: "browser cmd only, github", path: "/cmd/", moduleServer: "https://github.com/kare"},
+		{name: "go tool empty path", path: "//?go-get=1"},
+		{name: "go tool cmd only", path: "/cmd/?go-get=1"},
+	}
+	for _, test := range tests {
+		test := test
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			opts := []vanity.Option{
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			}
+			if test.moduleServer != "" {
+				opts = append(opts, vanity.ModuleServerURL(test.moduleServer))
+			}
+			srv, err := vanity.NewHandlerWithOptions(opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, addr+test.path, nil)
+			srv.ServeHTTP(rec, req)
+			res := rec.Result()
+			if res.StatusCode != http.StatusNotFound {
+				t.Errorf("expected response status 404, but got %v", res.StatusCode)
 			}
 		})
 	}
