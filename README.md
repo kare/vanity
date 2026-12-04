@@ -1,84 +1,165 @@
 # kkn.fi/vanity
-[![CI](https://github.com/kare/vanity/workflows/CI/badge.svg)](https://github.com/kare/vanity/actions?query=workflow%3ACI)
+[![CI](https://github.com/kare/vanity/actions/workflows/ci.yaml/badge.svg)](https://github.com/kare/vanity/actions/workflows/ci.yaml)
 [![Go Reference](https://pkg.go.dev/badge/kkn.fi/vanity.svg)](https://pkg.go.dev/kkn.fi/vanity)
 [![GoReportCard](https://goreportcard.com/badge/kkn.fi/vanity)](https://goreportcard.com/report/kkn.fi/vanity)
-    
+
+Package vanity is an HTTP handler for Go vanity import paths. It answers the
+`go` tool with a `go-import` meta tag that points to the source code
+repository, and redirects browsers to the package documentation.
+
 ## Concepts
-- VCS is Version Control System (such as `git` or `hg`)
-	- Repo root is the root path the source code repository (such as "https://github.com/kare")
-- Domain is the internet address where the Go Vanity server is hosted (such as
-  9fans.net or kkn.fi). Domain is deduced from HTTP request or can be set as a
-  parameter.
-- Path is the path component of the Go package (such as `/cmd/tcpproxy` in `kkn.fi/cmd/tcpproxy`)
+- **VCS** is the version control system, such as `git` or `hg`.
+- **VCS URL** is the address under which the repositories are hosted, such as
+  `https://github.com/kare`. The repository name is appended to it.
+- **Domain** is the internet address where the vanity server is hosted, such as
+  `kkn.fi`. It is taken from the HTTP request unless it is set with
+  [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain).
+- **Path** is the path of the Go package within the domain, such as
+  `/cmd/tcpproxy` in `kkn.fi/cmd/tcpproxy`.
 
 ## Specification
+- [Remote import paths](https://pkg.go.dev/cmd/go#hdr-Remote_import_paths) (`go help importpath`)
+- [Finding a repository for a module path](https://go.dev/ref/mod#vcs-find)
 - [Go 1.4 Custom Import Path Checking](https://docs.google.com/document/d/1jVFkZTcYbNLaTxXD9OcGfn7vYv5hWtPx9--lTx1gPMs/edit)
 
 ## Features
 - Zero dependencies.
-- Redirects Go tool to VCS.
-- Redirects browsers to [pkg.go.dev](https://pkg.go.dev) module server by default. Module Server URL is configurable.
-- Automatic configuration of cmd packages:
-	- All packages are redirected without sub-packages to VCS root.
-	- Packages whose path is prefixed with `/cmd/` redirect automatically to VCS root by stripping the `/cmd` prefix from the package path.
-	- Examples:
-		- Redirect request `kkn.fi/cmd/tcpproxy` to `github.com/kare/tcpproxy`
-		- Redirect request `kkn.fi/project/sub/package` to `github.com/kare/project`
+- Answers the `go` tool (`?go-get=1`) with a `go-import` meta tag for the
+  repository root.
+- Redirects browsers to the [pkg.go.dev](https://pkg.go.dev) module server by
+  default. The module server URL is configurable.
+- Maps every package to its repository root, so subpackages need no
+  configuration:
+	- The first path component names the repository: `kkn.fi/project/sub/package`
+	  maps to `github.com/kare/project`.
+	- Packages under `/cmd/` map to the repository named after the `/cmd/`
+	  prefix: `kkn.fi/cmd/tcpproxy` maps to `github.com/kare/tcpproxy`.
+	- A path that names no repository, such as `/cmd/`, gets `404 Not Found`.
+- Serves only `GET` requests; other methods get `405 Method Not Allowed`.
 
-## Vanity configurable options
-Vanity package supports configurable [Option](https://pkg.go.dev/kkn.fi/vanity#Option)s via the [constructor](https://pkg.go.dev/kkn.fi/vanity#NewHandlerWithOptions). Use Option types to configure vanity handler features. Basic Options are documented below:
-- Set [Version Control](https://pkg.go.dev/kkn.fi/vanity/#VCS) System type.
-- Configurable [Version Control System HTTP URL](https://pkg.go.dev/kkn.fi/vanity/#VCSURL)
-- [Module server URL](https://pkg.go.dev/kkn.fi/vanity/#ModuleServerURL) options are:
-	- https://pkg.go.dev/
-	- https://github.com/YOUR_USERNAME/
-- Vanity server domain name defaults to request hostname, but it can also be configured.
-- [Configurable](https://pkg.go.dev/kkn.fi/vanity/#Log) [Logger](https://pkg.go.dev/kkn.fi/vanity/#Logger) which is
-  compatible with the standard [log.Logger](https://pkg.go.dev/log#Logger). Default output goes to standard error.
-- Configurable [static content directory](https://pkg.go.dev/vanity/#StaticDir) for images, CSS, and etc.
-- Configurable [IndexPageHandler](https://pkg.go.dev/vanity/#IndexPageHandler). Defaults to index.html file in the static content directory root.
-- Configurable [robots.txt](https://pkg.go.dev/vanity/#RobotsTxt) [file](https://www.robotstxt.org).
+## Usage
+```go
+srv, err := vanity.NewHandlerWithOptions(
+	vanity.VCSURL("https://github.com/kare"),
+	vanity.Domain("kkn.fi"),
+)
+if err != nil {
+	log.Fatal(err)
+}
+http.Handle("/", srv)
+log.Fatal(http.ListenAndServe(":8080", nil))
+```
+
+With this configuration `go get kkn.fi/project/sub/package` fetches
+`https://github.com/kare/project`, and a browser that opens
+`https://kkn.fi/project/sub/package` is redirected to
+`https://pkg.go.dev/kkn.fi/project/sub/package`.
+
+### Set the domain in production
+Always set [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) in production.
+Without it the domain comes from the request's `Host` header, so a client can
+make the server advertise import paths under any domain. Request values are
+escaped, so this cannot inject markup, but behind a cache a spoofed response
+could be served to other clients.
+
+## Options
+The handler is configured with [`Option`](https://pkg.go.dev/kkn.fi/vanity#Option)s
+passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerWithOptions):
+- [`VCSURL`](https://pkg.go.dev/kkn.fi/vanity#VCSURL) sets the VCS URL. Required.
+- [`VCS`](https://pkg.go.dev/kkn.fi/vanity#VCS) sets the version control system.
+  Defaults to `git`.
+- [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) sets the domain. Defaults to
+  the request's host; see [Set the domain in production](#set-the-domain-in-production).
+- [`ModuleServerURL`](https://pkg.go.dev/kkn.fi/vanity#ModuleServerURL) sets where
+  browsers are redirected:
+	- `https://pkg.go.dev/` (default) redirects to the package's documentation.
+	- `https://github.com/YOUR_USERNAME/` redirects to the package's repository.
+- [`Log`](https://pkg.go.dev/kkn.fi/vanity#Log) sets the
+  [`Logger`](https://pkg.go.dev/kkn.fi/vanity#Logger), which is compatible with
+  the standard [`log.Logger`](https://pkg.go.dev/log#Logger). Defaults to
+  standard error.
+- [`StaticDir`](https://pkg.go.dev/kkn.fi/vanity#StaticDir) serves a directory of
+  static files, such as images and CSS, under a URL path. The directory must be
+  readable and searchable (`r-x`) by user, group and others; otherwise
+  `NewHandlerWithOptions` returns
+  [`ErrNotReadable`](https://pkg.go.dev/kkn.fi/vanity#ErrNotReadable).
+- [`IndexPageHandler`](https://pkg.go.dev/kkn.fi/vanity#IndexPageHandler) sets the
+  handler for the front page `/`. Defaults to `index.html` in the static
+  directory. Without either, `/` gets `404 Not Found`.
+- [`RobotsTxt`](https://pkg.go.dev/kkn.fi/vanity#RobotsTxt) sets the contents of
+  [`/robots.txt`](https://www.robotstxt.org). Defaults to
+  [`DefaultRobotsTxt`](https://pkg.go.dev/kkn.fi/vanity#DefaultRobotsTxt).
 
 ## Installation
-```
+```bash
 go get kkn.fi/vanity
 ```
 
 ## Development
-New features or bug fixes must include comprehensive unit tests.
+New features and bug fixes must include unit tests.
 
 ### Bugs
-- Search [GitHub Issues](https://github.com/kare/kkn.fi-srv/issues) for existing bugs or open a new issue to report a new bug.
-- To fix an existing bug from GitHub Issues open a new [GitHub Pull Request](https://github.com/kare/kkn.fi-srv/pulls).
+- Search [GitHub Issues](https://github.com/kare/vanity/issues) for existing
+  bugs, or open a new issue to report one.
+- To fix a bug, open a [pull request](https://github.com/kare/vanity/pulls).
 
-### Building new features
-1. Open a new [GitHub Issue](https://github.com/kare/kkn.fi-srv/issues) to discuss or propose a new feature.
-1. Open a new Pull Request for a new feature that has beed already discussed.
+### New features
+1. Open a [GitHub Issue](https://github.com/kare/vanity/issues) to discuss or
+   propose a new feature.
+1. Open a pull request for a feature that has already been discussed.
 
-### Execute compiler, tests and tools
-Use [`Makefile`](https://github.com/kare/kkn.fi-srv/blob/main/Makefile) to execute Go compiler, tests and tools.
+### Pull requests
+Pull requests are squash merged, so the title becomes the commit message on
+`main`. Write it in the [Conventional Commits](https://www.conventionalcommits.org)
+form `type: subject`, for example `fix: return 404 for paths without a
+repository`. The type sets the pull request's label, and release notes group
+changes by these labels:
 
-Run all tests
+| Type | Label | Release notes section |
+| --- | --- | --- |
+| `feat` | `enhancement` | New Features |
+| `fix` | `bug` | Bug Fixes |
+| `docs` | `documentation` | Documentation |
+| `ci` | `ci` | Continuous Integration |
+| `test` | `test` | Testing |
+| `build` | `build` | Build |
+| `refactor`, other | `refactor`, none | Other Changes |
+
+### Build, test and tools
+The [`Makefile`](Makefile) runs the Go compiler, tests and tools.
+
+Run all tests:
 ```bash
 make test
 ```
-Execute short (unit) running tests
+Run the short (unit) tests:
 ```bash
 make test-unit
 ```
-Execute long (integration) running tests
+Run the long (integration) tests:
 ```bash
 make test-integration
 ```
-Run `goimports`
+Run `gofmt` with simplification:
+```bash
+make fmt
+```
+Run `goimports`:
 ```bash
 make goimports
 ```
-Run `staticcheck`
+Run `staticcheck`:
 ```bash
 make staticcheck
 ```
-Run gofmt with simplify
+Show test coverage in a browser:
 ```bash
-make fmt
+make cover
+```
+
+### Releases
+Releases are made from an up-to-date `main` with
+[`release.bash`](release.bash). Check first with a dry run:
+```bash
+./release.bash -n 1.2.3
 ```
