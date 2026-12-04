@@ -175,6 +175,7 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 		log:             log.New(os.Stderr, "", log.LstdFlags),
 		vcs:             "git",
 		moduleServerURL: mPkgGoDev,
+		robotsTxt:       DefaultRobotsTxt,
 	}
 	for _, option := range opts {
 		if err := option(v); err != nil {
@@ -296,8 +297,8 @@ Allow: /$
 Allow: /.static/*$
 Disallow: /`
 
-// RobotsTxt takes in a value for robots.txt. If value is empty, the value of
-// `DefaultRobotsTxt` is used
+// RobotsTxt takes in a value for robots.txt. Without this option, or if value
+// is empty, the value of `DefaultRobotsTxt` is used.
 func RobotsTxt(robotsTxt string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
