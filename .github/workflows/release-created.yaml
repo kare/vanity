@@ -4,8 +4,9 @@ permissions:
   contents: read
 on:
   release:
+    # Not "created": it also fires for draft releases.
     types:
-      - created
+      - published
 jobs:
   verify:
     name: Verify
@@ -29,7 +30,9 @@ jobs:
     needs: verify
     runs-on: ubuntu-latest
     steps:
+      # Requesting the version from the module proxy adds it to the module
+      # index and to pkg.go.dev (https://pkg.go.dev/about#adding-a-package).
       - env:
           GO_MODULE_PATH: kkn.fi/vanity
           VERSION: ${{ github.event.release.tag_name }}
-        run: curl --silent --show-error "https://sum.golang.org/lookup/${GO_MODULE_PATH}@${VERSION}"
+        run: curl --fail --silent --show-error --retry 3 "https://proxy.golang.org/${GO_MODULE_PATH}/@v/${VERSION}.info"
