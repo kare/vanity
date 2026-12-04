@@ -31,15 +31,43 @@ defaults:
 jobs:
   claude:
     name: Answer @claude
-    # The action also checks that the commenter has write access.
+    # Start only for the owner, organization members and collaborators, so
+    # mentions by anyone else do not even start a runner. The action also
+    # checks that the commenter has write access.
     if: >-
-      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude')) ||
-      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude')) ||
-      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')))
+      (github.event_name == 'issue_comment' && contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review_comment' && contains(github.event.comment.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)) ||
+      (github.event_name == 'pull_request_review' && contains(github.event.review.body, '@claude') &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.review.author_association)) ||
+      (github.event_name == 'issues' && (contains(github.event.issue.body, '@claude') || contains(github.event.issue.title, '@claude')) &&
+        contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association))
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # A pull request from a fork carries code its author controls.
+      # go build, go test and gofmt would run or touch that code on a runner
+      # holding the Claude token, so on forks Claude gets no shell tools and
+      # can only read and comment. Anything but a confirmed same-repository
+      # pull request (or an issue) counts as a fork.
+      - name: Check pull request origin
+        id: origin
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || (github.event.issue.pull_request && github.event.issue.number) || '' }}
+        run: |
+          head="$GH_REPO"
+          if [[ -n "$PR" ]]; then
+            head=$(gh api "repos/$GH_REPO/pulls/$PR" --jq '.head.repo.full_name // ""')
+          fi
+          fork=true
+          if [[ "$head" == "$GH_REPO" ]]; then
+            fork=false
+          fi
+          echo "Head repository: ${head:-unknown}, fork: $fork"
+          echo "fork=$fork" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 1
@@ -56,6 +84,7 @@ jobs:
             https://github.com/samber/cc.git
           plugins: |
             cc-skills-golang@samber
-          # Let Claude build, test and vet the code it reviews.
+          # Let Claude build, test and vet the code it reviews, but only when
+          # the code comes from this repository (see Check pull request origin).
           claude_args: >-
-            --allowedTools "Bash(go build:*),Bash(go test:*),Bash(go vet:*),Bash(gofmt:*)"
+            ${{ steps.origin.outputs.fork == 'false' && '--allowedTools "Bash(go build:*),Bash(go test:*),Bash(go vet:*),Bash(gofmt:*)"' || '' }}
