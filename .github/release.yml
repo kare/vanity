@@ -1,24 +1,29 @@
 ---
 changelog:
   categories:
-    - title: New Features
+    - title: 🚀 New Features
       labels:
         - enhancement
-    - title: Bug Fixes
+    - title: 🛠️ Bug Fixes
       labels:
         - bug
-    - title: Documentation
+    - title: 📚 Documentation
       labels:
         - documentation
-    - title: Continuous Integration
+    - title: 🤖 Continuous Integration
       labels:
         - ci
-    - title: Testing
+    - title: 🧪 Testing
       labels:
         - test
-    - title: Build
+    - title: 🧱 Build
       labels:
         - build
-    - title: Other Changes
+    - title: 🗂️ Other Changes
       labels:
         - "*"
+  exclude:
+    labels:
+      - duplicate
+      - invalid
+      - wontfix
