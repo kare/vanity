@@ -24,9 +24,12 @@ jobs:
             echo "::error::Tag $TAG ($COMMIT) is not on main"
             exit 1
           fi
-  released:
+  go-release:
+    name: Update Go Module Index
     needs: verify
-    uses: kare/github/.github/workflows/go-release.yaml@main
-    with:
-      go_module_path: kkn.fi/vanity
-      version: ${{ github.event.release.tag_name }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GO_MODULE_PATH: kkn.fi/vanity
+          VERSION: ${{ github.event.release.tag_name }}
+        run: curl --silent --show-error "https://sum.golang.org/lookup/${GO_MODULE_PATH}@${VERSION}"
