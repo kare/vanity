@@ -462,9 +462,14 @@ func TestGoTool(t *testing.T) {
 
 			res := rec.Result()
 			body, _ := io.ReadAll(res.Body)
+			// Compare the whole body, so that escaping or any other change
+			// to the output of ordinary requests is caught.
 			expected := fmt.Sprintf(`<meta name="go-import" content="%v">`, test.result)
-			if !strings.Contains(string(body), expected) {
-				t.Errorf("expecting url '%v' body to contain html meta tag:\n%v, but got:\n%v", test.path, expected, string(body))
+			if string(body) != expected {
+				t.Errorf("expecting url '%v' body to be:\n%v, but got:\n%v", test.path, expected, string(body))
+			}
+			if ct := res.Header.Get("Content-Type"); ct != "text/html; charset=utf-8" {
+				t.Errorf("expected text/html content type, but got %q", ct)
 			}
 
 			if res.StatusCode != http.StatusOK {
