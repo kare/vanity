@@ -12,11 +12,10 @@ import (
 
 func tmpdir(t *testing.T) string {
 	t.Helper()
-	dir, err := os.CreateTemp("/tmp", "permission-")
-	if err != nil {
-		t.Fatalf("error while creating test temp dir: %v", err)
-	}
-	return dir.Name()
+	dir := t.TempDir()
+	// Restore permissions so that t.TempDir cleanup can remove the directory.
+	t.Cleanup(func() { _ = os.Chmod(dir, 0o700) })
+	return dir
 }
 
 func integrationTest(t *testing.T) {
@@ -31,6 +30,7 @@ func TestStaticDirPermissionsIntegration(t *testing.T) {
 		name        string
 		permissions fs.FileMode
 		wantErr     bool
+		wantStatus  int
 	}{
 		{
 			name:        "directory doesn't have any permissions",
@@ -50,7 +50,15 @@ func TestStaticDirPermissionsIntegration(t *testing.T) {
 		{
 			name:        "directory has all read permissions",
 			permissions: 0444,
-			wantErr:     true,
+			wantErr:     false,
+			// Readable but not searchable (no exec bit): StaticDir accepts
+			// it, but files inside cannot be opened.
+			wantStatus: http.StatusForbidden,
+		},
+		{
+			name:        "directory has typical permissions",
+			permissions: 0755,
+			wantErr:     false,
 		},
 		{
 			name:        "directory has other read permissions",
@@ -92,8 +100,12 @@ func TestStaticDirPermissionsIntegration(t *testing.T) {
 			}
 			srv.ServeHTTP(rec, req)
 			res := rec.Result()
-			if res.StatusCode != http.StatusNotFound {
-				t.Errorf("%v: expected response status 404, but got %v\n", testCase.name, res.StatusCode)
+			wantStatus := testCase.wantStatus
+			if wantStatus == 0 {
+				wantStatus = http.StatusNotFound
+			}
+			if res.StatusCode != wantStatus {
+				t.Errorf("%v: expected response status %v, but got %v\n", testCase.name, wantStatus, res.StatusCode)
 			}
 		})
 	}
