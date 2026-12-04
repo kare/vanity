@@ -102,6 +102,8 @@ New features and bug fixes must include unit tests.
 - Search [GitHub Issues](https://github.com/kare/vanity/issues) for existing
   bugs, or open a new issue to report one.
 - To fix a bug, open a [pull request](https://github.com/kare/vanity/pulls).
+- Report security vulnerabilities privately, not in issues; see the
+  [security policy](SECURITY.md).
 
 ### New features
 1. Open a [GitHub Issue](https://github.com/kare/vanity/issues) to discuss or
