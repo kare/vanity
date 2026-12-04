@@ -1,19 +1,72 @@
-# https://github.com/actions/labeler
 ---
 name: Triage
+
+# One type label per pull request, from the Conventional Commits type of
+# its title ("fix: ..." -> bug). Squash merge uses the title as the commit
+# message on main, so the label always matches that commit. Release notes
+# group pull requests by these labels (.github/release.yml). A title
+# without a known type gets no type label and lands under "Other Changes".
+# Adapted from kare/urlshortener.
 on:
-  - pull_request
+  pull_request:
+    types:
+      - opened
+      - edited
+      - reopened
+      - synchronize
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: triage-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
 jobs:
-  triage:
+  label:
     name: Triage
-    permissions:
-      contents: read
-      pull-requests: write
-      issues: write
     runs-on: ubuntu-latest
+    # On pull_request a fork gets a read-only token and cannot be labeled,
+    # so skip forks instead of failing; label them by hand. The job never
+    # checks out or runs code from the pull request.
+    if: github.event.pull_request.head.repo.full_name == github.repository
     steps:
-      - uses: actions/labeler@v7.0.0
-        with:
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
-          configuration-path: .github/labeler.yaml
-          sync-labels: true
+      - name: Label from the title's type
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          declare -A label_for=(
+            [feat]=enhancement
+            [fix]=bug
+            [docs]=documentation
+            [ci]=ci
+            [refactor]=refactor
+            [test]=test
+            [build]=build
+          )
+
+          type=""
+          want=""
+          if [[ "$TITLE" =~ ^([a-z]+)(\([^\)]*\))?!?: ]]; then
+            type="${BASH_REMATCH[1]}"
+            # An empty subscript is an error in bash, so look up only here.
+            want="${label_for[$type]:-}"
+          fi
+          echo "Title type: ${type:-none}, label: ${want:-none}"
+
+          # Remove the other type labels, so a retitled PR moves category.
+          # Labels that are not type labels are left alone.
+          current=$(gh pr view "$PR" --json labels --jq '.labels[].name')
+          for label in "${label_for[@]}"; do
+            if [[ "$label" != "$want" ]] && grep -q -x -F "$label" <<<"$current"; then
+              gh pr edit "$PR" --remove-label "$label"
+            fi
+          done
+          if [[ -n "$want" ]]; then
+            gh pr edit "$PR" --add-label "$want"
+          fi
