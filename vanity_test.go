@@ -386,6 +386,9 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 		// The repository is the first component of the decoded path, so an
 		// escaped slash ends its name.
 		{"github slash", "/proj%2Fa/x", github, "https://github.com/kare/proj"},
+		// An escaped percent sign must be neither decoded nor escaped again.
+		{"pkg.go.dev percent sign", "/proj%253Fa/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%253Fa/x"},
+		{"github percent sign", "/proj%253Fa/x", github, "https://github.com/kare/proj%253Fa"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
