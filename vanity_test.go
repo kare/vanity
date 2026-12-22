@@ -333,6 +333,17 @@ func TestBrowserGoDoc(t *testing.T) {
 			moduleServer: "https://example.com/docs/",
 			result:       `"https://example.com/docs/kkn.fi/cmd/custom"`,
 		},
+		// Only the names "." and ".." are special, not other names with dots.
+		{
+			path:         "/.github/sub",
+			moduleServer: "https://github.com/kare",
+			result:       `"https://github.com/kare/.github"`,
+		},
+		{
+			path:         "/a..b/sub",
+			moduleServer: "https://pkg.go.dev",
+			result:       `"https://pkg.go.dev/kkn.fi/a..b/sub"`,
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {
@@ -457,6 +468,8 @@ func TestPathWithoutRepository(t *testing.T) {
 		{name: "browser cmd only, github", path: "/cmd/", moduleServer: "https://github.com/kare"},
 		{name: "go tool empty path", path: "//?go-get=1"},
 		{name: "go tool cmd only", path: "/cmd/?go-get=1"},
+		// http.ServeMux redirects literal dot segments to a clean path before
+		// they reach the handler, but passes escaped ones on.
 		{name: "browser dot, pkg.go.dev", path: "/./x"},
 		{name: "browser dot dot, pkg.go.dev", path: "/../x"},
 		{name: "browser escaped dot dot, pkg.go.dev", path: "/%2e%2e/x"},
