@@ -360,6 +360,34 @@ func TestBrowserGoDoc(t *testing.T) {
 	}
 }
 
+func TestModuleServerURLInvalid(t *testing.T) {
+	tests := []struct {
+		name         string
+		moduleServer string
+	}{
+		{name: "without scheme", moduleServer: "docs.example.com"},
+		{name: "unsupported scheme", moduleServer: "ftp://docs.example.com"},
+		{name: "without host", moduleServer: "https://"},
+		{name: "path only", moduleServer: "/"},
+		{name: "query", moduleServer: "https://docs.example.com/?x=1"},
+		{name: "fragment", moduleServer: "https://docs.example.com/#top"},
+		{name: "unparsable", moduleServer: "https://docs.example.com/%zz"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.ModuleServerURL(test.moduleServer),
+			)
+			if err == nil {
+				t.Errorf("expected an error for module server URL %q", test.moduleServer)
+			}
+		})
+	}
+}
+
 func TestPathWithoutRepository(t *testing.T) {
 	tests := []struct {
 		name         string

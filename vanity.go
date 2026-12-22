@@ -6,6 +6,7 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 )
@@ -226,15 +227,28 @@ func Log(l Logger) Option {
 // ModuleServerURL sets Go module server address for browser redirect. Browsers
 // are redirected to the package's import path under the address, or to the
 // package's repository if the address begins with https://github.com/. If
-// moduleServerURL is empty, the default https://pkg.go.dev/ is used.
+// moduleServerURL is empty, the default https://pkg.go.dev/ is used. Otherwise
+// it must be an absolute http or https URL without a query or a fragment.
 func ModuleServerURL(moduleServerURL string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
-		if moduleServerURL != "" {
-			v.moduleServerURL = addSuffixSlash(moduleServerURL)
-		} else {
+		if moduleServerURL == "" {
 			v.moduleServerURL = mPkgGoDev
+			return nil
 		}
+		u, err := url.Parse(moduleServerURL)
+		if err != nil {
+			return fmt.Errorf("vanity: module server url: %w", err)
+		}
+		if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return fmt.Errorf("vanity: module server url %q is not an absolute http or https url", moduleServerURL)
+		}
+		// The import path is appended to the URL, so it would end up in the
+		// query or the fragment.
+		if strings.ContainsAny(moduleServerURL, "?#") {
+			return fmt.Errorf("vanity: module server url %q has a query or a fragment", moduleServerURL)
+		}
+		v.moduleServerURL = addSuffixSlash(moduleServerURL)
 		return nil
 	}
 }
