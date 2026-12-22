@@ -474,6 +474,8 @@ func TestPathWithoutRepository(t *testing.T) {
 		{name: "go tool dot dot", path: "/../x?go-get=1"},
 		{name: "go tool escaped dot dot", path: "/%2e%2e/x?go-get=1"},
 		{name: "go tool cmd dot dot", path: "/cmd/../x?go-get=1"},
+		{name: "browser cmd dot, github", path: "/cmd/.", moduleServer: "https://github.com/kare"},
+		{name: "go tool cmd dot", path: "/cmd/.?go-get=1"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -562,12 +564,18 @@ func TestGoTool(t *testing.T) {
 			vcsURL: "https://github.com/kare",
 			result: "kkn.fi/lib++ git https://github.com/kare/lib++",
 		},
-		// Only the names "." and ".." are special, not a leading dot.
+		// Only the names "." and ".." are special, not other names with dots.
 		{
 			path:   "/.github/sub?go-get=1",
 			vcs:    "git",
 			vcsURL: "https://github.com/kare",
 			result: "kkn.fi/.github git https://github.com/kare/.github",
+		},
+		{
+			path:   "/a..b/sub?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/a..b git https://github.com/kare/a..b",
 		},
 	}
 	for _, test := range tests {
