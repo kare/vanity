@@ -457,6 +457,23 @@ func TestPathWithoutRepository(t *testing.T) {
 		{name: "browser cmd only, github", path: "/cmd/", moduleServer: "https://github.com/kare"},
 		{name: "go tool empty path", path: "//?go-get=1"},
 		{name: "go tool cmd only", path: "/cmd/?go-get=1"},
+		{name: "browser dot, pkg.go.dev", path: "/./x"},
+		{name: "browser dot dot, pkg.go.dev", path: "/../x"},
+		{name: "browser escaped dot dot, pkg.go.dev", path: "/%2e%2e/x"},
+		{name: "browser cmd dot dot, pkg.go.dev", path: "/cmd/../x"},
+		{name: "browser dot, custom", path: "/./x", moduleServer: "https://docs.example.com/go"},
+		{name: "browser dot dot, custom", path: "/../x", moduleServer: "https://docs.example.com/go"},
+		{name: "browser escaped dot dot, custom", path: "/%2e%2e/x", moduleServer: "https://docs.example.com/go"},
+		{name: "browser cmd dot dot, custom", path: "/cmd/../x", moduleServer: "https://docs.example.com/go"},
+		{name: "browser dot, github", path: "/./x", moduleServer: "https://github.com/kare"},
+		{name: "browser dot dot, github", path: "/../x", moduleServer: "https://github.com/kare"},
+		{name: "browser escaped dot dot, github", path: "/%2e%2e/x", moduleServer: "https://github.com/kare"},
+		{name: "browser escaped dot dot and slash, github", path: "/%2e%2e%2fx", moduleServer: "https://github.com/kare"},
+		{name: "browser cmd dot dot, github", path: "/cmd/../x", moduleServer: "https://github.com/kare"},
+		{name: "go tool dot", path: "/./x?go-get=1"},
+		{name: "go tool dot dot", path: "/../x?go-get=1"},
+		{name: "go tool escaped dot dot", path: "/%2e%2e/x?go-get=1"},
+		{name: "go tool cmd dot dot", path: "/cmd/../x?go-get=1"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -538,6 +555,19 @@ func TestGoTool(t *testing.T) {
 			vcs:    "git",
 			vcsURL: "https://github.com/kare",
 			result: "kkn.fi/cmd/kkn.fi-srv git https://github.com/kare/kkn.fi-srv",
+		},
+		{
+			path:   "/lib%2B%2B/sub?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/lib++ git https://github.com/kare/lib++",
+		},
+		// Only the names "." and ".." are special, not a leading dot.
+		{
+			path:   "/.github/sub?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/.github git https://github.com/kare/.github",
 		},
 	}
 	for _, test := range tests {
