@@ -61,6 +61,7 @@ func TestStaticDirPermissionsIntegration(t *testing.T) {
 			}
 
 			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
 				vanity.StaticDir(path, "/files/"),
 			)
 			if (err != nil) != testCase.wantErr {
@@ -121,6 +122,7 @@ func TestStaticDirIntegration(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, "https://kkn.fi", nil)
 			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
 				vanity.StaticDir(testCase.path, "/files/"),
 			)
 			if (err != nil) != testCase.wantErr {

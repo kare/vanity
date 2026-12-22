@@ -172,7 +172,8 @@ func stripSuffixSlash(s string) string {
 // can be set with VCS(). Configurable Logger defaults to os.Stderr. Logger can
 // be configured with SetLogger(). Module server URL is https://pkg.go.dev/ and
 // it can be configured via ModuleServerURL() func.  VCSURL() func must be used
-// to set VCS repository URL (such as https://github.com/kare/).
+// to set VCS repository URL (such as https://github.com/kare/); without it
+// NewHandlerWithOptions returns an error.
 func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	v := &handler{
 		log:             log.New(os.Stderr, "", log.LstdFlags),
@@ -184,6 +185,9 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 		if err := option(v); err != nil {
 			return nil, err
 		}
+	}
+	if v.vcsURL == "" {
+		return nil, errors.New("vanity: vcs url is not set")
 	}
 	return v, nil
 }
@@ -204,10 +208,14 @@ func addSuffixSlash(s string) string {
 	return s + "/"
 }
 
-// VCSURL sets the VCS repository url address.
+// VCSURL sets the VCS repository url address. It is required and must not be
+// empty.
 func VCSURL(vcsURL string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
+		if vcsURL == "" {
+			return errors.New("vanity: vcs url is empty")
+		}
 		v.vcsURL = addSuffixSlash(vcsURL)
 		return nil
 	}
