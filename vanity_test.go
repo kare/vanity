@@ -360,6 +360,64 @@ func TestBrowserGoDoc(t *testing.T) {
 	}
 }
 
+func TestBrowserRedirectEscapesPath(t *testing.T) {
+	const (
+		pkgGoDev = "https://pkg.go.dev"
+		custom   = "https://docs.example.com/go"
+		github   = "https://github.com/kare"
+	)
+	tests := []struct {
+		name         string
+		path         string
+		moduleServer string
+		location     string
+	}{
+		{"pkg.go.dev question mark", "/proj%3Fa=b/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%3Fa=b/x"},
+		{"pkg.go.dev hash", "/proj%23a/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%23a/x"},
+		{"pkg.go.dev space", "/proj%20a/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%20a/x"},
+		{"pkg.go.dev slash", "/proj%2Fa/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%2Fa/x"},
+		{"custom question mark", "/proj%3Fa=b/x", custom, "https://docs.example.com/go/kkn.fi/proj%3Fa=b/x"},
+		{"custom hash", "/proj%23a/x", custom, "https://docs.example.com/go/kkn.fi/proj%23a/x"},
+		{"custom space", "/proj%20a/x", custom, "https://docs.example.com/go/kkn.fi/proj%20a/x"},
+		{"custom slash", "/proj%2Fa/x", custom, "https://docs.example.com/go/kkn.fi/proj%2Fa/x"},
+		{"github question mark", "/proj%3Fa=b/x", github, "https://github.com/kare/proj%3Fa=b"},
+		{"github hash", "/proj%23a/x", github, "https://github.com/kare/proj%23a"},
+		{"github space", "/proj%20a/x", github, "https://github.com/kare/proj%20a"},
+		// The repository is the first component of the decoded path, so an
+		// escaped slash ends its name.
+		{"github slash", "/proj%2Fa/x", github, "https://github.com/kare/proj"},
+		// An escaped percent sign must be neither decoded nor escaped again.
+		{"pkg.go.dev percent sign", "/proj%253Fa/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%253Fa/x"},
+		{"github percent sign", "/proj%253Fa/x", github, "https://github.com/kare/proj%253Fa"},
+		// A line break must not reach the header.
+		{"pkg.go.dev line break", "/proj%0d%0aX:y/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%0d%0aX:y/x"},
+		{"github line break", "/proj%0d%0aX:y/x", github, "https://github.com/kare/proj%0D%0AX:y"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.ModuleServerURL(test.moduleServer),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, addr+test.path, nil)
+			srv.ServeHTTP(rec, req)
+			res := rec.Result()
+			if res.StatusCode != http.StatusTemporaryRedirect {
+				t.Errorf("expected response status %v, but got %v", http.StatusTemporaryRedirect, res.StatusCode)
+			}
+			if location := res.Header.Get("Location"); location != test.location {
+				t.Errorf("expected location %q, but got %q", test.location, location)
+			}
+		})
+	}
+}
+
 func TestModuleServerURLInvalid(t *testing.T) {
 	tests := []struct {
 		name         string

@@ -112,7 +112,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	url := h.browserURL(domain, r.URL.Path, repo)
+	url := h.browserURL(domain, r.URL.EscapedPath(), repo)
 	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
 }
 
@@ -142,11 +142,11 @@ func pathComponents(path string) []string {
 
 func (h *handler) browserURL(domain, path, repo string) string {
 	// domain = kkn.fi
-	// path = /foo/bar
-	// repo = foo
+	// path = /foo/bar (escaped)
+	// repo = foo (decoded)
 
 	if strings.HasPrefix(h.moduleServerURL, mGitHub) {
-		return stripSuffixSlash(h.moduleServerURL) + "/" + repo
+		return stripSuffixSlash(h.moduleServerURL) + "/" + url.PathEscape(repo)
 	}
 	return h.moduleServerURL + domain + path
 }
