@@ -323,6 +323,16 @@ func TestBrowserGoDoc(t *testing.T) {
 			moduleServer: "https://github.com/kare",
 			result:       "https://github.com/kare/healthcheck",
 		},
+		{
+			path:         "/custom/sub/foo",
+			moduleServer: "https://docs.example.com",
+			result:       `"https://docs.example.com/kkn.fi/custom/sub/foo"`,
+		},
+		{
+			path:         "/cmd/custom",
+			moduleServer: "https://example.com/docs/",
+			result:       `"https://example.com/docs/kkn.fi/cmd/custom"`,
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {

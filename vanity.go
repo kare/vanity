@@ -147,13 +147,7 @@ func (h *handler) browserURL(domain, path, repo string) string {
 	if strings.HasPrefix(h.moduleServerURL, mGitHub) {
 		return stripSuffixSlash(h.moduleServerURL) + "/" + repo
 	}
-	switch h.moduleServerURL {
-	case mPkgGoDev:
-		fallthrough
-	default:
-		pkg := path
-		return fmt.Sprintf("%v%v%v", mPkgGoDev, domain, pkg)
-	}
+	return h.moduleServerURL + domain + path
 }
 
 func stripSuffixSlash(s string) string {
@@ -229,11 +223,18 @@ func Log(l Logger) Option {
 	}
 }
 
-// ModuleServerURL sets Go module server address for browser redirect.
+// ModuleServerURL sets Go module server address for browser redirect. Browsers
+// are redirected to the package's import path under the address, or to the
+// package's repository if the address begins with https://github.com/. If
+// moduleServerURL is empty, the default https://pkg.go.dev/ is used.
 func ModuleServerURL(moduleServerURL string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
-		v.moduleServerURL = addSuffixSlash(moduleServerURL)
+		if moduleServerURL != "" {
+			v.moduleServerURL = addSuffixSlash(moduleServerURL)
+		} else {
+			v.moduleServerURL = mPkgGoDev
+		}
 		return nil
 	}
 }

@@ -74,6 +74,8 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
   browsers are redirected:
 	- `https://pkg.go.dev/` (default) redirects to the package's documentation.
 	- `https://github.com/YOUR_USERNAME/` redirects to the package's repository.
+	- Any other URL, such as `https://docs.example.com/`, redirects to the
+	  package's import path under it: `https://docs.example.com/kkn.fi/project`.
 - [`Log`](https://pkg.go.dev/kkn.fi/vanity#Log) sets the
   [`Logger`](https://pkg.go.dev/kkn.fi/vanity#Logger), which is compatible with
   the standard [`log.Logger`](https://pkg.go.dev/log#Logger). Defaults to
