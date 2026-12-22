@@ -90,9 +90,11 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		vcsroot := h.vcsURL + repo
+		vcsroot := h.vcsURL + url.PathEscape(repo)
 		// The import prefix must name the repository root, not the requested
-		// subpackage: go get verifies it by fetching the root's meta tag.
+		// subpackage: go get verifies it by fetching the root's meta tag. It
+		// is not a URL but is compared with the import path, so it is not
+		// percent-encoded.
 		importRoot := domain + prefix + repo
 
 		// The path and, without Domain(), the host come from the request:

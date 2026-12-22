@@ -590,6 +590,51 @@ func TestGoTool(t *testing.T) {
 			vcsURL: "https://github.com/kare",
 			result: "kkn.fi/a..b git https://github.com/kare/a..b",
 		},
+		// The repository name is escaped in the repository URL, so that clients
+		// do not resolve it to a parent of the repository. The import prefix
+		// is not a URL and stays decoded.
+		{
+			path:   "/%252e%252e?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/%2e%2e git https://github.com/kare/%252e%252e",
+		},
+		{
+			path:   "/..%3fx?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/..?x git https://github.com/kare/..%3Fx",
+		},
+		{
+			path:   "/..%23x?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/..#x git https://github.com/kare/..%23x",
+		},
+		{
+			path:   "/cmd/%252e%252e?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/cmd/%2e%2e git https://github.com/kare/%252e%252e",
+		},
+		{
+			path:   "/cmd/..%3fx?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/cmd/..?x git https://github.com/kare/..%3Fx",
+		},
+		{
+			path:   "/cmd/..%23x?go-get=1",
+			vcs:    "git",
+			vcsURL: "https://github.com/kare",
+			result: "kkn.fi/cmd/..#x git https://github.com/kare/..%23x",
+		},
+		{
+			path:   "/lib%2B%2B?go-get=1",
+			vcs:    "git",
+			vcsURL: "ssh://git@github.com/kare",
+			result: "kkn.fi/lib++ git ssh://git@github.com/kare/lib++",
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {
