@@ -323,6 +323,16 @@ func TestBrowserGoDoc(t *testing.T) {
 			moduleServer: "https://github.com/kare",
 			result:       "https://github.com/kare/healthcheck",
 		},
+		{
+			path:         "/custom/sub/foo",
+			moduleServer: "https://docs.example.com",
+			result:       `"https://docs.example.com/kkn.fi/custom/sub/foo"`,
+		},
+		{
+			path:         "/cmd/custom",
+			moduleServer: "https://example.com/docs/",
+			result:       `"https://example.com/docs/kkn.fi/cmd/custom"`,
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {
@@ -345,6 +355,34 @@ func TestBrowserGoDoc(t *testing.T) {
 			body, _ := io.ReadAll(res.Body)
 			if !strings.Contains(string(body), test.result) {
 				t.Errorf("expecting\n%v be contained in\n%v", test.result, string(body))
+			}
+		})
+	}
+}
+
+func TestModuleServerURLInvalid(t *testing.T) {
+	tests := []struct {
+		name         string
+		moduleServer string
+	}{
+		{name: "without scheme", moduleServer: "docs.example.com"},
+		{name: "unsupported scheme", moduleServer: "ftp://docs.example.com"},
+		{name: "without host", moduleServer: "https://"},
+		{name: "path only", moduleServer: "/"},
+		{name: "query", moduleServer: "https://docs.example.com/?x=1"},
+		{name: "fragment", moduleServer: "https://docs.example.com/#top"},
+		{name: "unparsable", moduleServer: "https://docs.example.com/%zz"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.ModuleServerURL(test.moduleServer),
+			)
+			if err == nil {
+				t.Errorf("expected an error for module server URL %q", test.moduleServer)
 			}
 		})
 	}
