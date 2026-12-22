@@ -389,6 +389,9 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 		// An escaped percent sign must be neither decoded nor escaped again.
 		{"pkg.go.dev percent sign", "/proj%253Fa/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%253Fa/x"},
 		{"github percent sign", "/proj%253Fa/x", github, "https://github.com/kare/proj%253Fa"},
+		// A line break must not reach the header.
+		{"pkg.go.dev line break", "/proj%0d%0aX:y/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%0d%0aX:y/x"},
+		{"github line break", "/proj%0d%0aX:y/x", github, "https://github.com/kare/proj%0D%0AX:y"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
