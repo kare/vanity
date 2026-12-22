@@ -130,7 +130,13 @@ func repoRoot(path string) (prefix, repo string, ok bool) {
 	if len(components) == 0 {
 		return "", "", false
 	}
-	return prefix, components[0], true
+	repo = components[0]
+	// Clients resolve dot segments in URLs, so these would lead to a parent
+	// of the repository instead of a repository.
+	if repo == "." || repo == ".." {
+		return "", "", false
+	}
+	return prefix, repo, true
 }
 
 func pathComponents(path string) []string {
