@@ -785,6 +785,12 @@ func TestStaticDirURLPathValidation(t *testing.T) {
 		{name: "root", value: "/"},
 		{name: "only slashes", value: "//"},
 		{name: "without leading slash", value: "static"},
+		{name: "name with dots", value: "/.static/a..b", valid: true},
+		{name: "two leading slashes", value: "//static"},
+		{name: "two trailing slashes", value: "/static//"},
+		{name: "empty element", value: "/a//b"},
+		{name: "dot element", value: "/static/."},
+		{name: "dot dot element", value: "/a/../b"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -1701,7 +1707,6 @@ func TestStaticDirRedirectsToSlash(t *testing.T) {
 		{name: "escaped", urlPath: "/a b?", path: "/a%20b%3F", location: "a%20b%3F/"},
 		{name: "escaped query", urlPath: "/static", path: "/static?x=a%0d%0ab&y=//example.com", location: "static/?x=a%0d%0ab&y=//example.com"},
 		{name: "escaped letter", urlPath: "/static", path: "/%73tatic", location: "static/"},
-		{name: "not a host", urlPath: "//example.com", path: "//example.com", location: "example.com/"},
 		{name: "not a scheme", urlPath: "/a:b", path: "/a:b", location: "./a:b/"},
 	}
 	for _, test := range tests {

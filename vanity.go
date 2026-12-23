@@ -226,6 +226,12 @@ func repoRoot(path string) (prefix, repo string, ok bool) {
 	return prefix, repo, true
 }
 
+// isCleanPath reports whether p, without one trailing slash, has no empty and no
+// dot elements. http.ServeMux redirects requests for other paths to a clean one.
+func isCleanPath(p string) bool {
+	return path.Clean(p) == strings.TrimSuffix(p, "/")
+}
+
 func pathComponents(path string) []string {
 	f := func(c rune) bool {
 		return c == '/'
@@ -470,13 +476,17 @@ var ErrNotReadable = errors.New("vanity: static dir path directory is not readab
 // system path of the directory. URLPath is the URL path to serve it under: both
 // "/static" and "/static/" serve the files below /static/, and neither matches
 // /staticcheck. Only "/static" also redirects the path /static to /static/.
-// URLPath must begin with a slash and must not be the root "/". The files of a
-// directory are not listed: without index.html it gets 404 Not Found.
+// URLPath must begin with a slash, must not be the root "/" and must not have
+// empty or dot elements, as in "/a//b" and "/a/../b". The files of a directory
+// are not listed: without index.html it gets 404 Not Found.
 func StaticDir(path, URLPath string) Option {
 	return func(v *handler) error {
 		// Request paths begin with a slash, and the root would hide all packages.
 		if !strings.HasPrefix(URLPath, "/") || strings.Trim(URLPath, "/") == "" {
 			return fmt.Errorf("vanity: static dir url path %q is not a path below /", URLPath)
+		}
+		if !isCleanPath(URLPath) {
+			return fmt.Errorf("vanity: static dir url path %q has an empty or a dot element", URLPath)
 		}
 		info, err := os.Stat(path)
 		if err != nil {

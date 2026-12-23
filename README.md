@@ -99,8 +99,8 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity/v2#NewHandl
 - [`StaticDir`](https://pkg.go.dev/kkn.fi/vanity/v2#StaticDir) serves a directory of
   static files, such as images and CSS, under a URL path. The URL path matches
   whole path components: `/static` does not match `/staticcheck`. It must begin
-  with a slash and must not be the root `/`. The directory
-  must be readable and searchable (`r-x`) by user, group and others; otherwise
+  with a slash, must not be the root `/` and must not have empty or dot
+  components, as in `/a//b` and `/a/../b`. The directory must be readable and searchable (`r-x`) by user, group and others; otherwise
   `NewHandlerWithOptions` returns
   [`ErrNotReadable`](https://pkg.go.dev/kkn.fi/vanity/v2#ErrNotReadable). A
   directory without `index.html` gets `404 Not Found`; its files are not listed.
