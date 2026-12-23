@@ -111,6 +111,11 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		vcsroot := h.vcsURL + url.PathEscape(repo)
+		if h.vcs == "mod" {
+			// The URL of a module proxy is the same for all modules: the go
+			// tool appends the module path to it.
+			vcsroot = stripSuffixSlash(h.vcsURL)
+		}
 		// The import prefix must name the repository root, not the requested
 		// subpackage: go get verifies it by fetching the root's meta tag. It
 		// is not a URL but is compared with the import path, so it is not
