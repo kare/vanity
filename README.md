@@ -156,14 +156,6 @@ Run all tests:
 ```bash
 make test
 ```
-Run the short (unit) tests:
-```bash
-make test-unit
-```
-Run the long (integration) tests:
-```bash
-make test-integration
-```
 Run `gofmt` with simplification:
 ```bash
 make fmt

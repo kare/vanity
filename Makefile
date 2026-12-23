@@ -12,14 +12,7 @@ build:
 	go build $(name)
 
 .PHONY: test
-test: test-unit test-integration
-
-.PHONY: test-unit
-test-unit:
-	go test -v -short $(name)
-
-.PHONY: test-integration
-test-integration:
+test:
 	go test -v $(name)
 
 $(GOIMPORTS):
