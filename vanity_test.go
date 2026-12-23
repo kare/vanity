@@ -1883,7 +1883,7 @@ func TestRobotsTxtDefaultWithoutOption(t *testing.T) {
 	}
 }
 
-func ExampleHandler() {
+func ExampleNewHandlerWithOptions() {
 	errorLog := log.New(os.Stderr, "vanity: ", log.Ldate|log.Ltime|log.LUTC)
 	srv, err := vanity.NewHandlerWithOptions(
 		vanity.ModuleServerURL("https://pkg.go.dev"),
@@ -1895,7 +1895,7 @@ func ExampleHandler() {
 		vanity.IndexPageHandler(vanity.DefaultIndexPageHandler("testdata/index.html")),
 	)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error while running vanity handler options: %v", err)
+		log.Fatal(err)
 	}
 	http.Handle("/", srv)
 	// Output:
