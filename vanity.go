@@ -158,18 +158,17 @@ func (n noListing) Open(name string) (http.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	info, err := f.Stat()
-	if err == nil && info.IsDir() && !n.hasIndexPage(name) {
-		err = fs.ErrNotExist
-	}
+	x, err := f.Stat()
 	if err != nil {
-		_ = f.Close()
 		return nil, err
 	}
-	if info.IsDir() {
-		return unlistableDir{f}, nil
+	if !x.IsDir() {
+		return f, nil
 	}
-	return f, nil
+	if !n.hasIndexPage(name) {
+		return nil, fs.ErrNotExist
+	}
+	return unlistableDir{f}, nil
 }
 
 // unlistableDir is a directory whose files cannot be listed. The file server
