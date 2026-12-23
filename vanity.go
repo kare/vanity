@@ -247,7 +247,7 @@ func VCS(vcs string) Option {
 			v.vcs = vcs
 			return nil
 		default:
-			return fmt.Errorf("vanity: unknown version control type %q", vcs)
+			return fmt.Errorf("vanity: unknown version control type %q: want git, hg, svn, bzr, fossil or mod", vcs)
 		}
 	}
 }
@@ -318,7 +318,7 @@ func Domain(domain string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
 		if domain != "" && !isImportPrefix(domain) {
-			return fmt.Errorf("vanity: domain %q is not a host name without a scheme and a port", domain)
+			return fmt.Errorf("vanity: invalid domain %q: want a lower case host name, such as example.com", domain)
 		}
 		v.domain = domain
 		return nil

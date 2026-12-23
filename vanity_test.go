@@ -776,6 +776,30 @@ func TestNilOptions(t *testing.T) {
 	}
 }
 
+func TestOptionErrorsNameValidValues(t *testing.T) {
+	tests := []struct {
+		name string
+		opt  vanity.Option
+		want string
+	}{
+		{name: "vcs", opt: vanity.VCS("cvs"), want: "want git, hg, svn, bzr, fossil or mod"},
+		{name: "domain", opt: vanity.Domain("https://kkn.fi"), want: "want a lower case host name, such as example.com"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(vanity.VCSURL("https://github.com/kare"), test.opt)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if !strings.Contains(err.Error(), test.want) {
+				t.Errorf("expected error to contain %q, but got %q", test.want, err)
+			}
+		})
+	}
+}
+
 func TestModuleServerURLInvalid(t *testing.T) {
 	tests := []struct {
 		name         string
