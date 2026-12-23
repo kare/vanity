@@ -74,6 +74,7 @@ func FuzzServeHTTP(f *testing.F) {
 	f.Add("/a/%2e%2e/%2e%2e/x", "kkn.fi", false, false)
 	f.Add("/a%3Fb", "kkn.fi", false, true)
 	f.Add("/vanity", "a:b:c", false, false)
+	f.Add("/vanity", "kkn.fi.:80", false, false)
 	f.Add("/vanity?go-get=1", "KKN.fi", false, false)
 	f.Add("//example.com/%2e%2e", "", false, true)
 	f.Add("/../vanity?go-get=1", "kkn.fi", false, false)
@@ -87,7 +88,7 @@ func FuzzServeHTTP(f *testing.F) {
 			t.Skip()
 		}
 		opts := []vanity.Option{vanity.VCSURL("https://vcs.example/kare")}
-		domain := strings.ToLower((&url.URL{Host: r.Host}).Hostname())
+		domain := strings.TrimSuffix(strings.ToLower((&url.URL{Host: r.Host}).Hostname()), ".")
 		if !validHost.MatchString(domain) || deviceName.MatchString(domain) {
 			domain = ""
 		}

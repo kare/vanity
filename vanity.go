@@ -185,6 +185,8 @@ func withLeadingSlash(r *http.Request) *http.Request {
 func requestDomain(host string) string {
 	// An import path cannot contain a port.
 	domain := strings.ToLower((&url.URL{Host: host}).Hostname())
+	// A fully qualified name can end with a dot, but an import path has none.
+	domain = strings.TrimSuffix(domain, ".")
 	if strings.Contains(domain, "/") || !isImportPrefix(domain) {
 		return ""
 	}
