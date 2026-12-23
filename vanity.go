@@ -229,7 +229,8 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	return v, nil
 }
 
-// VCS sets the version control type.
+// VCS sets the version control type, such as git or hg. The type mod means that
+// the URL set with VCSURL is the address of a Go module proxy.
 func VCS(vcs string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
@@ -246,7 +247,8 @@ func addSuffixSlash(s string) string {
 }
 
 // VCSURL sets the VCS repository url address. It is required and must not be
-// empty.
+// empty. The repository name is appended to it, unless the version control type
+// is mod.
 func VCSURL(vcsURL string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)

@@ -70,7 +70,9 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
 - [`VCSURL`](https://pkg.go.dev/kkn.fi/vanity#VCSURL) sets the VCS URL. Required:
   without it `NewHandlerWithOptions` returns an error.
 - [`VCS`](https://pkg.go.dev/kkn.fi/vanity#VCS) sets the version control system.
-  Defaults to `git`.
+  Defaults to `git`. With `mod`, `VCSURL` is the address of a
+  [Go module proxy](https://go.dev/ref/mod#serving-from-proxy), and the
+  repository name is not appended to it.
 - [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) sets the domain. Defaults to
   the request's host without the port; see [Set the domain in production](#set-the-domain-in-production).
 - [`ModuleServerURL`](https://pkg.go.dev/kkn.fi/vanity#ModuleServerURL) sets where
