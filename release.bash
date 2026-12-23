@@ -78,6 +78,13 @@ if test "$module_suffix" != "$want_suffix"; then
 	die "version '$version' needs the module path '${MODULE%"$module_suffix"}${want_suffix}', but go.mod has '$MODULE'"
 fi
 
+# GitHub shows a release as the latest one unless it is marked as a
+# pre-release. Build metadata may contain a hyphen, so leave it out.
+prerelease=false
+if [[ "${version%%+*}" == *-* ]]; then
+	prerelease=true
+fi
+
 # The GitHub release is created with the GitHub CLI; check it before tagging.
 if ! command -v gh >/dev/null; then
 	die "GitHub CLI 'gh' not found"
@@ -115,7 +122,7 @@ if test "$local_head" != "$remote_head"; then
 fi
 
 if $dryrun; then
-	echo "$NAME: dry run: would tag ${local_head:0:7} as '$tag', push it to '$REMOTE' and create a GitHub release with these notes:" 1>&2
+	echo "$NAME: dry run: would tag ${local_head:0:7} as '$tag', push it to '$REMOTE' and create a GitHub release (pre-release: $prerelease) with these notes:" 1>&2
 	# Release notes are generated from pull request labels (.github/release.yml).
 	gh api --method POST "repos/{owner}/{repo}/releases/generate-notes" \
 		-f tag_name="$tag" -f target_commitish="$local_head" --jq .body
@@ -127,8 +134,8 @@ git push "$REMOTE" "refs/tags/${tag}"
 
 # Release notes are generated from pull request labels (.github/release.yml).
 # Creating the release starts the "Release created" workflow.
-if ! gh release create "$tag" --verify-tag --title "$tag" --generate-notes; then
+if ! gh release create "$tag" --verify-tag --title "$tag" --generate-notes --prerelease="$prerelease"; then
 	echo "$NAME: error: tag '$tag' was pushed, but the GitHub release was not created" 1>&2
-	echo "$NAME: hint: run 'gh release create $tag --verify-tag --title $tag --generate-notes'" 1>&2
+	echo "$NAME: hint: run 'gh release create $tag --verify-tag --title $tag --generate-notes --prerelease=$prerelease'" 1>&2
 	exit 1
 fi
