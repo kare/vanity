@@ -5,8 +5,6 @@ SHELL := /bin/bash
 
 name := kkn.fi/vanity/v2
 
-GOIMPORTS := $(GOPATH)/bin/goimports
-
 .PHONY: build
 build:
 	go build $(name)
@@ -20,16 +18,9 @@ test: staticcheck
 	go vet ./...
 	go test -race ./...
 
-$(GOIMPORTS):
-	go install golang.org/x/tools/cmd/goimports@latest
-
 .PHONY: fmt
 fmt:
 	gofmt -w -s *.go
-
-.PHONY: goimports
-goimports: fmt $(GOIMPORTS)
-	$(GOIMPORTS) -w .
 
 .PHONY: staticcheck
 staticcheck:

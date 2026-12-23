@@ -163,10 +163,6 @@ Run `gofmt` with simplification:
 ```bash
 make fmt
 ```
-Run `goimports`:
-```bash
-make goimports
-```
 Run `staticcheck`:
 ```bash
 make staticcheck
