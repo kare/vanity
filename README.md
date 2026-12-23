@@ -101,7 +101,8 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
   with a slash and must not be the root `/`. The directory
   must be readable and searchable (`r-x`) by user, group and others; otherwise
   `NewHandlerWithOptions` returns
-  [`ErrNotReadable`](https://pkg.go.dev/kkn.fi/vanity#ErrNotReadable).
+  [`ErrNotReadable`](https://pkg.go.dev/kkn.fi/vanity#ErrNotReadable). A
+  directory without `index.html` gets `404 Not Found`; its files are not listed.
 - [`IndexPageHandler`](https://pkg.go.dev/kkn.fi/vanity#IndexPageHandler) sets the
   handler for the front page `/`. Defaults to `index.html` in the static
   directory. Without either, `/` gets `404 Not Found`.
