@@ -1,6 +1,7 @@
 package vanity_test
 
 import (
+	"bufio"
 	"fmt"
 	"html"
 	"net/http"
@@ -38,12 +39,21 @@ func escapeNonASCII(s string) string {
 	return b.String()
 }
 
-// validHost reports whether the net/http server accepts host as a Host header.
-func validHost(host string) bool {
-	return !strings.ContainsFunc(host, func(c rune) bool {
+// readRequest parses a GET request as the net/http server does. ok is false if
+// the server would reject it.
+func readRequest(target, host string) (r *http.Request, ok bool) {
+	// The server allows only these characters in the Host header. The host of
+	// an absolute target can have others.
+	invalid := func(c rune) bool {
 		isAlnum := 'a' <= c && c <= 'z' || 'A' <= c && c <= 'Z' || '0' <= c && c <= '9'
 		return !isAlnum && !strings.ContainsRune("!$%&'()*+,-.:;=[]_~", c)
-	})
+	}
+	if strings.ContainsFunc(host, invalid) || strings.ContainsAny(target, "\r\n") {
+		return nil, false
+	}
+	raw := "GET " + target + " HTTP/1.1\r\nHost: " + host + "\r\n\r\n"
+	r, err := http.ReadRequest(bufio.NewReader(strings.NewReader(raw)))
+	return r, err == nil
 }
 
 func FuzzServeHTTP(f *testing.F) {
@@ -56,13 +66,13 @@ func FuzzServeHTTP(f *testing.F) {
 	f.Add("/a%23b/c%20d?go-get=1", "kkn.fi", false, false)
 	f.Add("/a%3Fb", "kkn.fi", false, true)
 	f.Add("//example.com/%2e%2e", "", false, true)
+	f.Add(`http://a"b<c>/vanity?go-get=1`, "kkn.fi", false, false)
+	f.Add("http://%C3%A4%FF/vanity", "kkn.fi", false, false)
 	f.Fuzz(func(t *testing.T, target, host string, setDomain, gitHub bool) {
-		// The net/http server parses the request in the same way.
-		u, err := url.ParseRequestURI(target)
-		if err != nil || !validHost(host) {
+		r, ok := readRequest(target, host)
+		if !ok {
 			t.Skip()
 		}
-		r := &http.Request{Method: http.MethodGet, URL: u, Host: host}
 		opts := []vanity.Option{vanity.VCSURL("https://vcs.example/kare")}
 		domain := (&url.URL{Host: r.Host}).Hostname()
 		if setDomain {
