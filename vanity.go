@@ -224,6 +224,9 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 		robotsTxt:       DefaultRobotsTxt,
 	}
 	for _, option := range opts {
+		if option == nil {
+			return nil, errors.New("vanity: option is nil")
+		}
 		if err := option(v); err != nil {
 			return nil, err
 		}
@@ -311,6 +314,9 @@ func Domain(domain string) Option {
 func Log(l Logger) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
+		if l == nil {
+			return errors.New("vanity: logger is nil")
+		}
 		v.log = l
 		return nil
 	}

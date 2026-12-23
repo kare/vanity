@@ -743,6 +743,30 @@ func TestStaticDirURLPathValidation(t *testing.T) {
 	}
 }
 
+func TestNilOptions(t *testing.T) {
+	tests := []struct {
+		name string
+		opt  vanity.Option
+	}{
+		{name: "option", opt: nil},
+		{name: "logger", opt: vanity.Log(nil)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("expected an error, but got panic: %v", r)
+				}
+			}()
+			if _, err := vanity.NewHandlerWithOptions(vanity.VCSURL("https://github.com/kare"), test.opt); err == nil {
+				t.Error("expected an error")
+			}
+		})
+	}
+}
+
 func TestModuleServerURLInvalid(t *testing.T) {
 	tests := []struct {
 		name         string
