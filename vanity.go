@@ -19,6 +19,7 @@ type (
 		log              Logger
 		vcs              string
 		vcsURL           string
+		vcsScheme        string // scheme of vcsURL in lower case
 		domain           string
 		moduleServerURL  string
 		gitHub           bool // moduleServerURL is GitHub, not a module server
@@ -283,6 +284,10 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	if v.vcsURL == "" {
 		return nil, errors.New("vanity: vcs url is not set")
 	}
+	// Checked here, because the options can be in any order.
+	if v.vcs == "mod" && v.vcsScheme != "http" && v.vcsScheme != "https" {
+		return nil, fmt.Errorf("vanity: vcs url %q is not an http or https url, which the version control type mod needs", v.vcsURL)
+	}
 	return v, nil
 }
 
@@ -337,8 +342,9 @@ func addSuffixSlash(s string) string {
 }
 
 // VCSURL sets the VCS repository url address. It is required and must be an
-// absolute URL with a host, without a fragment and white space. The repository
-// name is appended to it, unless the version control type is mod.
+// absolute URL with a host, without a fragment and white space, and not a file
+// URL. The repository name is appended to it, unless the version control type is
+// mod, which needs an http or https URL.
 func VCSURL(vcsURL string) Option {
 	return func(v *handler) error {
 		if vcsURL == "" {
@@ -348,8 +354,12 @@ func VCSURL(vcsURL string) Option {
 		if err != nil {
 			return fmt.Errorf("vanity: vcs url: %w", err)
 		}
-		if u.Scheme == "" || u.Host == "" {
-			return fmt.Errorf("vanity: vcs url %q is not an absolute url", vcsURL)
+		if u.Scheme == "" || u.Hostname() == "" {
+			return fmt.Errorf("vanity: vcs url %q is not an absolute url with a host", vcsURL)
+		}
+		// The go tool refuses these in a go-import tag.
+		if u.Scheme == "file" {
+			return fmt.Errorf("vanity: vcs url %q is a file url", vcsURL)
 		}
 		// The repository name is appended to the URL, so it would end up in the
 		// fragment, which is not sent to the server.
@@ -361,6 +371,7 @@ func VCSURL(vcsURL string) Option {
 			return fmt.Errorf("vanity: vcs url %q has white space", vcsURL)
 		}
 		v.vcsURL = addSuffixSlash(vcsURL)
+		v.vcsScheme = u.Scheme
 		return nil
 	}
 }
@@ -399,7 +410,8 @@ func Log(l Logger) Option {
 // are redirected to the package's import path under the address, or to the
 // package's repository if the host is github.com or www.github.com. If
 // moduleServerURL is empty, the default https://pkg.go.dev/ is used. Otherwise
-// it must be an absolute http or https URL without a query or a fragment.
+// it must be an absolute http or https URL with a host, without a query, a
+// fragment and white space.
 func ModuleServerURL(moduleServerURL string) Option {
 	return func(v *handler) error {
 		if moduleServerURL == "" {
@@ -411,13 +423,16 @@ func ModuleServerURL(moduleServerURL string) Option {
 		if err != nil {
 			return fmt.Errorf("vanity: module server url: %w", err)
 		}
-		if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("vanity: module server url %q is not an absolute http or https url", moduleServerURL)
+		if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+			return fmt.Errorf("vanity: module server url %q is not an absolute http or https url with a host", moduleServerURL)
 		}
 		// The import path is appended to the URL, so it would end up in the
 		// query or the fragment.
 		if strings.ContainsAny(moduleServerURL, "?#") {
 			return fmt.Errorf("vanity: module server url %q has a query or a fragment", moduleServerURL)
+		}
+		if hasSpace(moduleServerURL) {
+			return fmt.Errorf("vanity: module server url %q has white space", moduleServerURL)
 		}
 		v.moduleServerURL = addSuffixSlash(moduleServerURL)
 		v.gitHub = isGitHub(u)

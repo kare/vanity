@@ -71,12 +71,13 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity/v2#NewHandl
 - [`VCSURL`](https://pkg.go.dev/kkn.fi/vanity/v2#VCSURL) sets the VCS URL. Required:
   without it `NewHandlerWithOptions` returns an error. It must be an absolute URL,
   such as `https://github.com/kare` or `ssh://git@github.com/kare`, without a
-  fragment.
+  fragment and white space. The `go` tool does not support `file` URLs.
 - [`VCS`](https://pkg.go.dev/kkn.fi/vanity/v2#VCS) sets the version control system:
   `git`, `hg`, `svn`, `fossil` or `mod`. Defaults to `git`. With `mod`,
   `VCSURL` is the address of a
   [Go module proxy](https://go.dev/ref/mod#serving-from-proxy), and the
-  repository name is not appended to it.
+  repository name is not appended to it. The address must be an `http` or `https`
+  URL.
 - [`Domain`](https://pkg.go.dev/kkn.fi/vanity/v2#Domain) sets the domain. Defaults to
   the request's host without the port; see [Set the domain in production](#set-the-domain-in-production).
   It must be a host name in lower case, without a scheme and a port. A path, such
@@ -89,8 +90,8 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity/v2#NewHandl
 	- Any other URL, such as `https://docs.example.com/`, redirects to the
 	  package's import path under it: `https://docs.example.com/kkn.fi/project`.
 
-  The URL must be an absolute `http` or `https` URL without a query or a
-  fragment; otherwise `NewHandlerWithOptions` returns an error.
+  The URL must be an absolute `http` or `https` URL without a query, a fragment
+  and white space; otherwise `NewHandlerWithOptions` returns an error.
 - [`Log`](https://pkg.go.dev/kkn.fi/vanity/v2#Log) sets the
   [`Logger`](https://pkg.go.dev/kkn.fi/vanity/v2#Logger), which is compatible with
   the standard [`log.Logger`](https://pkg.go.dev/log#Logger). Defaults to

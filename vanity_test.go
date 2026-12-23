@@ -618,6 +618,9 @@ func TestVCSURLValidation(t *testing.T) {
 		{name: "without scheme, port", value: "localhost:8080/kare"},
 		{name: "without host", value: "https:///kare"},
 		{name: "host without scheme", value: "//github.com/kare"},
+		{name: "port without host", value: "https://:443/kare"},
+		{name: "file", value: "file://example.com/kare"},
+		{name: "file, upper case", value: "FILE://example.com/kare"},
 		{name: "path only", value: "/"},
 		{name: "scp syntax", value: "git@github.com:kare"},
 		{name: "IPv6 host without brackets", value: "http://::1/kare"},
@@ -640,6 +643,32 @@ func TestVCSURLValidation(t *testing.T) {
 			}
 			if !test.valid && err == nil {
 				t.Errorf("expected an error for %q", test.value)
+			}
+		})
+	}
+}
+
+func TestModuleProxyURLValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		opts  []vanity.Option
+		valid bool
+	}{
+		{name: "https", opts: []vanity.Option{vanity.VCS("mod"), vanity.VCSURL("https://proxy.example.com")}, valid: true},
+		{name: "http, upper case", opts: []vanity.Option{vanity.VCS("mod"), vanity.VCSURL("HTTP://proxy.example.com")}, valid: true},
+		{name: "ssh", opts: []vanity.Option{vanity.VCS("mod"), vanity.VCSURL("ssh://git@example.com/kare")}},
+		{name: "ssh, type last", opts: []vanity.Option{vanity.VCSURL("ssh://git@example.com/kare"), vanity.VCS("mod")}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(test.opts...)
+			if test.valid && err != nil {
+				t.Errorf("expected a valid URL, but got error: %v", err)
+			}
+			if !test.valid && err == nil {
+				t.Error("expected an error")
 			}
 		})
 	}
@@ -850,6 +879,9 @@ func TestModuleServerURLInvalid(t *testing.T) {
 		{name: "without scheme", moduleServer: "docs.example.com"},
 		{name: "unsupported scheme", moduleServer: "ftp://docs.example.com"},
 		{name: "without host", moduleServer: "https://"},
+		{name: "port without host", moduleServer: "https://:443/"},
+		{name: "space in path", moduleServer: "https://docs.example.com/a b"},
+		{name: "trailing space", moduleServer: "https://docs.example.com/ "},
 		{name: "path only", moduleServer: "/"},
 		{name: "query", moduleServer: "https://docs.example.com/?x=1"},
 		{name: "fragment", moduleServer: "https://docs.example.com/#top"},
