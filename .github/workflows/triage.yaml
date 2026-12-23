@@ -6,6 +6,7 @@ name: Triage
 # message on main, so the label always matches that commit. Release notes
 # group pull requests by these labels (.github/release.yml). A title
 # without a known type gets no type label and lands under "Other Changes".
+# A title with "!" ("fix!: ...") also gets the label breaking.
 # Adapted from kare/urlshortener.
 on:
   pull_request:
@@ -52,12 +53,14 @@ jobs:
 
           type=""
           want=""
-          if [[ "$TITLE" =~ ^([a-z]+)(\([^\)]*\))?!?: ]]; then
+          breaking=""
+          if [[ "$TITLE" =~ ^([a-z]+)(\([^\)]*\))?(!?): ]]; then
             type="${BASH_REMATCH[1]}"
+            breaking="${BASH_REMATCH[3]}"
             # An empty subscript is an error in bash, so look up only here.
             want="${label_for[$type]:-}"
           fi
-          echo "Title type: ${type:-none}, label: ${want:-none}"
+          echo "Title type: ${type:-none}, label: ${want:-none}, breaking: ${breaking:-no}"
 
           # Remove the other type labels, so a retitled PR moves category.
           # Labels that are not type labels are left alone.
@@ -69,4 +72,9 @@ jobs:
           done
           if [[ -n "$want" ]]; then
             gh pr edit "$PR" --add-label "$want"
+          fi
+          if [[ -n "$breaking" ]]; then
+            gh pr edit "$PR" --add-label breaking
+          elif grep -q -x -F breaking <<<"$current"; then
+            gh pr edit "$PR" --remove-label breaking
           fi
