@@ -286,7 +286,7 @@ func Log(l Logger) Option {
 
 // ModuleServerURL sets Go module server address for browser redirect. Browsers
 // are redirected to the package's import path under the address, or to the
-// package's repository if the address begins with https://github.com/. If
+// package's repository if the host is github.com or www.github.com. If
 // moduleServerURL is empty, the default https://pkg.go.dev/ is used. Otherwise
 // it must be an absolute http or https URL without a query or a fragment.
 func ModuleServerURL(moduleServerURL string) Option {
