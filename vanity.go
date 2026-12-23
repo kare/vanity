@@ -315,6 +315,9 @@ func isImportPrefix(domain string) bool {
 		if elem == "" || strings.HasPrefix(elem, ".") || strings.HasSuffix(elem, ".") {
 			return false
 		}
+		if isReservedName(elem) {
+			return false
+		}
 		if isHost && strings.HasPrefix(elem, "-") {
 			return false
 		}
@@ -328,6 +331,23 @@ func isImportPrefix(domain string) bool {
 		}
 	}
 	return true
+}
+
+// isReservedName reports whether the go tool refuses elem in a module path,
+// because Windows gives a special meaning to its part before the first dot: a
+// device, such as con, or a short file name, such as go~1.
+func isReservedName(elem string) bool {
+	short, _, _ := strings.Cut(strings.ToLower(elem), ".")
+	switch short {
+	case "con", "prn", "aux", "nul":
+		return true
+	}
+	if len(short) == 4 && (strings.HasPrefix(short, "com") || strings.HasPrefix(short, "lpt")) &&
+		'1' <= short[3] && short[3] <= '9' {
+		return true
+	}
+	i := strings.LastIndexByte(short, '~')
+	return i >= 0 && i < len(short)-1 && strings.Trim(short[i+1:], "0123456789") == ""
 }
 
 func hasSpace(s string) bool {
@@ -384,7 +404,9 @@ func VCSURL(vcsURL string) Option {
 // dots and hyphens, without a scheme and a port. Write an internationalized name
 // in Punycode. The domain can have a path, such as example.com/go, when the
 // handler is mounted under that path with http.StripPrefix. The path can have
-// ASCII letters, digits and the characters - . _ ~ but no trailing slash.
+// ASCII letters, digits and the characters - . _ ~ but no trailing slash. Names
+// that the go tool refuses because of Windows, such as con and go~1, are not
+// allowed.
 func Domain(domain string) Option {
 	return func(v *handler) error {
 		if domain != "" && !isImportPrefix(domain) {
