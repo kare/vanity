@@ -1,27 +1,41 @@
 package vanity_test
 
 import (
+	"fmt"
 	"html"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strings"
 	"testing"
-	"unicode"
+	"unicode/utf8"
 
 	"kkn.fi/vanity/v2"
 )
 
-// goImport returns the fields of the go-import tag in body. It fails the test
+// goImport returns the content of the go-import tag in body. It fails the test
 // if body has anything but one meta element.
-func goImport(t *testing.T, body string) []string {
+func goImport(t *testing.T, body string) string {
 	t.Helper()
 	content, hasPrefix := strings.CutPrefix(body, `<meta name="go-import" content="`)
 	content, hasSuffix := strings.CutSuffix(content, `">`)
 	if !hasPrefix || !hasSuffix || strings.ContainsAny(content, `<>"`) {
 		t.Fatalf("want one go-import meta element, got %q", body)
 	}
-	return strings.Fields(html.UnescapeString(content))
+	return html.UnescapeString(content)
+}
+
+// escapeNonASCII escapes s in the same way as http.Redirect.
+func escapeNonASCII(s string) string {
+	var b strings.Builder
+	for i := range len(s) {
+		if s[i] < utf8.RuneSelf {
+			b.WriteByte(s[i])
+		} else {
+			fmt.Fprintf(&b, "%%%02x", s[i])
+		}
+	}
+	return b.String()
 }
 
 // validHost reports whether the net/http server accepts host as a Host header.
@@ -39,6 +53,8 @@ func FuzzServeHTTP(f *testing.F) {
 	f.Add("/vanity/sub?go-get=1", "[::1]:8080", false, false)
 	f.Add("/cmd/vanity?go-get=1", "", true, false)
 	f.Add("/%22%3E%3Cscript%3E?go-get=1", "kkn.fi", false, true)
+	f.Add("/a%23b/c%20d?go-get=1", "kkn.fi", false, false)
+	f.Add("/a%3Fb", "kkn.fi", false, true)
 	f.Add("//example.com/%2e%2e", "", false, true)
 	f.Fuzz(func(t *testing.T, target, host string, setDomain, gitHub bool) {
 		// The net/http server parses the request in the same way.
@@ -46,39 +62,46 @@ func FuzzServeHTTP(f *testing.F) {
 		if err != nil || !validHost(host) {
 			t.Skip()
 		}
+		r := &http.Request{Method: http.MethodGet, URL: u, Host: host}
 		opts := []vanity.Option{vanity.VCSURL("https://vcs.example/kare")}
+		domain := (&url.URL{Host: r.Host}).Hostname()
 		if setDomain {
-			opts = append(opts, vanity.Domain("kkn.fi"))
+			domain = "kkn.fi"
+			opts = append(opts, vanity.Domain(domain))
 		}
-		moduleServer := "https://pkg.go.dev/"
 		if gitHub {
-			moduleServer = "https://github.com/kare/"
-			opts = append(opts, vanity.ModuleServerURL(moduleServer))
+			opts = append(opts, vanity.ModuleServerURL("https://github.com/kare/"))
 		}
 		h, err := vanity.NewHandlerWithOptions(opts...)
 		if err != nil {
 			t.Fatal(err)
 		}
 		w := httptest.NewRecorder()
-		h.ServeHTTP(w, &http.Request{Method: http.MethodGet, URL: u, Host: host})
+		h.ServeHTTP(w, r)
+
+		// The repository is the first path component, or the second after cmd.
+		prefix, path := "/", r.URL.Path
+		if rest, isCmd := strings.CutPrefix(path, "/cmd/"); isCmd {
+			prefix, path = "/cmd/", rest
+		}
+		repo, _, _ := strings.Cut(strings.TrimLeft(path, "/"), "/")
 
 		switch w.Code {
 		case http.StatusOK:
-			if u.Path == "/robots.txt" {
+			if r.URL.Path == "/robots.txt" {
 				return
 			}
-			fields := goImport(t, w.Body.String())
-			// White space in the path adds fields to the tag. An import path
-			// cannot have any, so the go tool never sends such a request.
-			if strings.ContainsFunc(u.Path, unicode.IsSpace) {
-				return
-			}
-			if len(fields) != 3 || fields[1] != "git" || !strings.HasPrefix(fields[2], "https://vcs.example/kare/") {
-				t.Errorf("go-import fields are %q", fields)
+			want := domain + prefix + repo + " git https://vcs.example/kare/" + url.PathEscape(repo)
+			if got := goImport(t, w.Body.String()); got != want {
+				t.Errorf("go-import is %q, want %q", got, want)
 			}
 		case http.StatusTemporaryRedirect:
-			if location := w.Header().Get("Location"); !strings.HasPrefix(location, moduleServer) {
-				t.Errorf("redirect leaves %s: %q", moduleServer, location)
+			want := "https://pkg.go.dev/" + escapeNonASCII(domain) + r.URL.EscapedPath()
+			if gitHub {
+				want = "https://github.com/kare/" + url.PathEscape(repo)
+			}
+			if got := w.Header().Get("Location"); got != want {
+				t.Errorf("redirect to %q, want %q", got, want)
 			}
 		case http.StatusBadRequest, http.StatusNotFound:
 		default:
@@ -90,7 +113,7 @@ func FuzzServeHTTP(f *testing.F) {
 func FuzzURLOptions(f *testing.F) {
 	f.Add("https://github.com/kare", "", "")
 	f.Add("https://github.com/kare/", "https://github.com/kare/", "kkn.fi")
-	f.Add("ssh://git@example.com:22/kare", "http://localhost:8080", "example.com/go")
+	f.Add("ssh://git@example.com:22/kare", "http://localhost:8080/go", "example.com/go")
 	f.Add("https://example.com/?repo=", "https://WWW.GitHub.com", "localhost")
 	f.Add("https://example.com/#a", "", "")
 	f.Add("https://example.com/", "https://example.com/?q", "")
@@ -107,35 +130,36 @@ func FuzzURLOptions(f *testing.F) {
 			}
 			return
 		}
-
-		w := httptest.NewRecorder()
-		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://kkn.fi/repo/sub?go-get=1", nil))
 		if domain == "" {
 			domain = "kkn.fi"
 		}
-		fields := goImport(t, w.Body.String())
-		if len(fields) != 3 || fields[0] != domain+"/repo" || fields[2] != strings.TrimSuffix(vcsURL, "/")+"/repo" {
-			t.Fatalf("go-import fields are %q", fields)
+		if moduleServerURL == "" {
+			moduleServerURL = "https://pkg.go.dev/"
 		}
-		if strings.Contains(fields[2], "#") {
-			t.Errorf("the repository name is in the fragment of %q", fields[2])
+
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://kkn.fi/repo/sub?go-get=1", nil))
+		got := goImport(t, w.Body.String())
+		want := domain + "/repo git " + strings.TrimSuffix(vcsURL, "/") + "/repo"
+		if got != want {
+			t.Errorf("go-import is %q, want %q", got, want)
+		}
+		if len(strings.Fields(got)) != 3 || strings.Contains(got, "#") {
+			t.Errorf("go-import %q does not name a repository", got)
 		}
 
 		w = httptest.NewRecorder()
 		h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://kkn.fi/repo/sub", nil))
-		if moduleServerURL == "" {
-			moduleServerURL = "https://pkg.go.dev/"
-		}
-		want, err := url.Parse(moduleServerURL)
+		moduleServer, err := url.Parse(moduleServerURL)
 		if err != nil {
 			t.Fatal(err)
 		}
-		got, err := url.Parse(w.Header().Get("Location"))
-		if err != nil {
-			t.Fatalf("redirect to an invalid URL: %v", err)
+		want = strings.TrimSuffix(moduleServerURL, "/") + "/" + domain + "/repo/sub"
+		if name := strings.ToLower(moduleServer.Hostname()); name == "github.com" || name == "www.github.com" {
+			want = strings.TrimSuffix(moduleServerURL, "/") + "/repo"
 		}
-		if got.Scheme != want.Scheme || got.Host != want.Host {
-			t.Errorf("redirect to %s, want the server of %s", got, want)
+		if got := w.Header().Get("Location"); got != escapeNonASCII(want) {
+			t.Errorf("redirect to %q, want %q", got, escapeNonASCII(want))
 		}
 	})
 }
