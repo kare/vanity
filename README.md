@@ -79,6 +79,7 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
   browsers are redirected:
 	- `https://pkg.go.dev/` (default) redirects to the package's documentation.
 	- `https://github.com/YOUR_USERNAME/` redirects to the package's repository.
+	  `http`, `www.github.com` and upper case letters in the host work too.
 	- Any other URL, such as `https://docs.example.com/`, redirects to the
 	  package's import path under it: `https://docs.example.com/kkn.fi/project`.
 
