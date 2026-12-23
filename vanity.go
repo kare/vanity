@@ -79,13 +79,22 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	domain := r.Host
-	if h.domain != "" {
-		domain = h.domain
+	domain := h.domain
+	if domain == "" {
+		// An import path cannot contain a port.
+		domain = (&url.URL{Host: r.Host}).Hostname()
 	}
-	// Respond to Go tool with vcs info meta tag. The parameter is read from the
-	// URL, because FormValue would also read the request body.
-	if r.URL.Query().Get("go-get") == "1" {
+	// The parameter is read from the URL, because FormValue would also read the
+	// request body.
+	goTool := r.URL.Query().Get("go-get") == "1"
+	// Redirects to GitHub do not use the domain.
+	if domain == "" && (goTool || !h.redirectsToGitHub()) {
+		status := http.StatusBadRequest
+		http.Error(w, http.StatusText(status), status)
+		return
+	}
+	// Respond to Go tool with vcs info meta tag
+	if goTool {
 		prefix, repo, ok := repoRoot(r.URL.Path)
 		if !ok {
 			http.NotFound(w, r)
@@ -149,12 +158,16 @@ func pathComponents(path string) []string {
 	return strings.FieldsFunc(path, f)
 }
 
+func (h *handler) redirectsToGitHub() bool {
+	return strings.HasPrefix(h.moduleServerURL, mGitHub)
+}
+
 func (h *handler) browserURL(domain, path, repo string) string {
 	// domain = kkn.fi
 	// path = /foo/bar (escaped)
 	// repo = foo (decoded)
 
-	if strings.HasPrefix(h.moduleServerURL, mGitHub) {
+	if h.redirectsToGitHub() {
 		return stripSuffixSlash(h.moduleServerURL) + "/" + url.PathEscape(repo)
 	}
 	return h.moduleServerURL + domain + path
@@ -223,7 +236,8 @@ func VCSURL(vcsURL string) Option {
 }
 
 // Domain sets the hostname of the vanity server. Domain defaults to HTTP request
-// hostname.
+// hostname without the port. Without either, requests that need the domain get
+// 400 Bad Request.
 func Domain(domain string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
