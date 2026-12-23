@@ -78,7 +78,8 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
   repository name is not appended to it.
 - [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) sets the domain. Defaults to
   the request's host without the port; see [Set the domain in production](#set-the-domain-in-production).
-  It must be a host name in lower case, without a scheme and a port.
+  It must be a host name in lower case, without a scheme and a port. A path, such
+  as `example.com/go`, is allowed when the handler is mounted under it.
 - [`ModuleServerURL`](https://pkg.go.dev/kkn.fi/vanity#ModuleServerURL) sets where
   browsers are redirected:
 	- `https://pkg.go.dev/` (default) redirects to the package's documentation.
