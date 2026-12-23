@@ -13,8 +13,9 @@ updates:
       - kare
     labels:
       - ci
+  # The library has no dependencies; the Go tools are in tools/go.mod.
   - package-ecosystem: gomod
-    directory: /
+    directory: /tools
     schedule:
       interval: weekly
       timezone: Europe/Helsinki
@@ -25,3 +26,7 @@ updates:
       - kare
     labels:
       - build
+    # go.mod marks tools as indirect dependencies, so each tool to update is
+    # named here.
+    allow:
+      - dependency-name: honnef.co/go/tools

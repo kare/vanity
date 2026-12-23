@@ -176,6 +176,8 @@ Run `staticcheck`:
 ```bash
 make staticcheck
 ```
+Its version is in [`tools/go.mod`](tools/go.mod), which Dependabot updates.
+
 Show test coverage in a browser:
 ```bash
 make cover
