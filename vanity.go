@@ -31,8 +31,9 @@ type (
 		path    string
 		fs      http.Handler
 	}
-	// Option represents a functional option for configuring the vanity middleware.
-	Option func(http.Handler) error
+	// Option configures the handler that NewHandlerWithOptions returns. Options
+	// are made with the functions of this package, such as VCSURL.
+	Option func(*handler) error
 	// Logger describes functions available for logging purposes.
 	Logger interface {
 		Printf(format string, v ...any)
@@ -288,8 +289,7 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 // VCS sets the version control type: git, hg, svn, bzr, fossil or mod. The type
 // mod means that the URL set with VCSURL is the address of a Go module proxy.
 func VCS(vcs string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		switch vcs {
 		case "git", "hg", "svn", "bzr", "fossil", "mod":
 			v.vcs = vcs
@@ -340,8 +340,7 @@ func addSuffixSlash(s string) string {
 // absolute URL with a host, without a fragment and white space. The repository
 // name is appended to it, unless the version control type is mod.
 func VCSURL(vcsURL string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if vcsURL == "" {
 			return errors.New("vanity: vcs url is empty")
 		}
@@ -376,8 +375,7 @@ func VCSURL(vcsURL string) Option {
 // handler is mounted under that path with http.StripPrefix. The path can have
 // ASCII letters, digits and the characters - . _ ~ but no trailing slash.
 func Domain(domain string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if domain != "" && !isImportPrefix(domain) {
 			return fmt.Errorf("vanity: invalid domain %q: want a lower case host name, optionally with a path, such as example.com or example.com/go", domain)
 		}
@@ -388,8 +386,7 @@ func Domain(domain string) Option {
 
 // Log sets the logger used by vanity package's error logger. It must not be nil.
 func Log(l Logger) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if l == nil {
 			return errors.New("vanity: logger is nil")
 		}
@@ -404,8 +401,7 @@ func Log(l Logger) Option {
 // moduleServerURL is empty, the default https://pkg.go.dev/ is used. Otherwise
 // it must be an absolute http or https URL without a query or a fragment.
 func ModuleServerURL(moduleServerURL string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if moduleServerURL == "" {
 			v.moduleServerURL = mPkgGoDev
 			v.gitHub = false
@@ -440,8 +436,7 @@ var ErrNotReadable = errors.New("vanity: static dir path directory is not readab
 // URLPath must begin with a slash and must not be the root "/". The files of a
 // directory are not listed: without index.html it gets 404 Not Found.
 func StaticDir(path, URLPath string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		// Request paths begin with a slash, and the root would hide all packages.
 		if !strings.HasPrefix(URLPath, "/") || strings.Trim(URLPath, "/") == "" {
 			return fmt.Errorf("vanity: static dir url path %q is not a path below /", URLPath)
@@ -472,8 +467,7 @@ func StaticDir(path, URLPath string) Option {
 // IndexPageHandler sets a handler for index.html page. It gets GET and HEAD
 // requests.
 func IndexPageHandler(index http.Handler) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		v.indexPageHandler = index
 		return nil
 	}
@@ -488,8 +482,7 @@ Disallow: /`
 // RobotsTxt takes in a value for robots.txt. Without this option, or if value
 // is empty, the value of `DefaultRobotsTxt` is used.
 func RobotsTxt(robotsTxt string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if robotsTxt != "" {
 			v.robotsTxt = robotsTxt
 		} else {
