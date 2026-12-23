@@ -1685,6 +1685,35 @@ func TestStaticDirDoesNotListDirectories(t *testing.T) {
 	}
 }
 
+func TestIndexPageDoesNotListDirectory(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "index.html"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.html", "secret.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.StaticDir(dir, "/static/"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, addr+"/", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("expected response status %v, but got %v", http.StatusNotFound, rec.Code)
+	}
+	if body := rec.Body.String(); strings.Contains(body, "secret.txt") {
+		t.Errorf("expected no file names, but got %q", body)
+	}
+}
+
 func TestStaticDirHidesDirectoryWithoutIndex(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "files"), 0o755); err != nil {

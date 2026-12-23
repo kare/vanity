@@ -29,8 +29,8 @@ type (
 	}
 	staticDir struct {
 		uRLPath string
-		path    string
-		fs      http.Handler
+		files   http.Handler // serves the directory at the root path
+		fs      http.Handler // serves the directory at uRLPath
 	}
 	// Option configures the handler that NewHandlerWithOptions returns. Options
 	// are made with the functions of this package, such as VCSURL.
@@ -87,7 +87,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if h.static != nil {
-			DefaultIndexPageHandler(h.static.path+"/index.html").ServeHTTP(w, r)
+			h.static.files.ServeHTTP(w, r)
 			return
 		}
 		http.NotFound(w, r)
@@ -532,8 +532,8 @@ func StaticDir(path, URLPath string) Option {
 		}
 		server := http.FileServer(noListing{http.Dir(path)})
 		v.static = &staticDir{
-			path:    path,
 			uRLPath: URLPath,
+			files:   server,
 			fs:      http.StripPrefix(URLPath, server),
 		}
 		return nil
