@@ -31,9 +31,9 @@ srv, err := vanity.NewHandlerWithOptions(
 ```
 
 ## API
-- `Option` is `func(*handler) error` instead of `func(http.Handler) error`. An
-  option cannot be written or called outside the package. Pass the package's
-  options to `NewHandlerWithOptions`, as before.
+- `Option` is `func(*handler) error` instead of `func(http.Handler) error`. You
+  can no longer write your own option, or call an option yourself. Pass the
+  package's options to `NewHandlerWithOptions`, as before.
 - `DefaultRobotsTxt` is a constant instead of a variable. Set the contents of
   `/robots.txt` with `RobotsTxt`.
 
