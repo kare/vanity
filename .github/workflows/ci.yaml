@@ -26,8 +26,7 @@ jobs:
         include:
           # go.mod's minimum Go version runs every check.
           - go-version-file: go.mod
-          # The Go releases that still get security fixes build and test.
-          - go-version: oldstable
+          # The newest Go release builds and tests.
           - go-version: stable
     steps:
       - uses: actions/checkout@v7.0.1
@@ -86,9 +85,7 @@ jobs:
         if: matrix.go-version-file == 'go.mod'
         uses: dominikh/staticcheck-action@v1.4.1
         with:
-          # The newest staticcheck that builds with go.mod's Go 1.24;
-          # 2026.1 needs Go 1.25 and 2026.2 needs Go 1.26.
-          version: 2025.1.1
+          version: 2026.2
           install-go: false
       - name: Check source is go fmt simplified
         if: matrix.go-version-file == 'go.mod'
