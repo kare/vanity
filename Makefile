@@ -25,7 +25,7 @@ $(GOIMPORTS):
 
 .PHONY: fmt
 fmt:
-	gofmt -w -s .
+	gofmt -w -s *.go
 
 .PHONY: goimports
 goimports: fmt $(GOIMPORTS)
