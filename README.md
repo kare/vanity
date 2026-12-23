@@ -141,6 +141,7 @@ changes by these labels:
 
 | Type | Label | Release notes section |
 | --- | --- | --- |
+| any with `!`, such as `fix!` | also `breaking` | Breaking Changes |
 | `feat` | `enhancement` | New Features |
 | `fix` | `bug` | Bug Fixes |
 | `docs` | `documentation` | Documentation |

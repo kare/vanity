@@ -1,6 +1,10 @@
 ---
 changelog:
   categories:
+    # A pull request is listed only in the first category that matches.
+    - title: ⚠️ Breaking Changes
+      labels:
+        - breaking
     - title: 🚀 New Features
       labels:
         - enhancement
