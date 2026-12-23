@@ -433,6 +433,45 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 	}
 }
 
+// unreadBody is a request body that must not be read.
+type unreadBody struct{ t *testing.T }
+
+func (b unreadBody) Read([]byte) (int, error) {
+	b.t.Error("request body was read")
+	return 0, io.EOF
+}
+
+func TestRequestBodyIsNotRead(t *testing.T) {
+	tests := []struct {
+		name   string
+		path   string
+		status int
+	}{
+		{name: "browser", path: "/gist", status: http.StatusTemporaryRedirect},
+		{name: "go tool", path: "/gist?go-get=1", status: http.StatusOK},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, addr+test.path, unreadBody{t})
+			req.Header.Set("Content-Type", "multipart/form-data; boundary=x")
+			srv.ServeHTTP(rec, req)
+			if rec.Code != test.status {
+				t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+			}
+		})
+	}
+}
+
 func TestVCSURLRequired(t *testing.T) {
 	tests := []struct {
 		name string
