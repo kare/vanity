@@ -251,6 +251,11 @@ func repoRoot(path string) (prefix, repo string, ok bool) {
 	if slices.Contains(components, ".") || slices.Contains(components, "..") {
 		return "", "", false
 	}
+	// The go tool splits the go-import tag at white space, and no repository of
+	// a Go package has it in its name.
+	if hasSpace(components[0]) {
+		return "", "", false
+	}
 	return prefix, components[0], true
 }
 

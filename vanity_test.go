@@ -390,15 +390,14 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 	}{
 		{"pkg.go.dev question mark", "/proj%3Fa=b/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%3Fa=b/x"},
 		{"pkg.go.dev hash", "/proj%23a/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%23a/x"},
-		{"pkg.go.dev space", "/proj%20a/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%20a/x"},
+		{"pkg.go.dev space", "/proj/a%20x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj/a%20x"},
 		{"pkg.go.dev slash", "/proj%2Fa/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%2Fa/x"},
 		{"custom question mark", "/proj%3Fa=b/x", custom, "https://docs.example.com/go/kkn.fi/proj%3Fa=b/x"},
 		{"custom hash", "/proj%23a/x", custom, "https://docs.example.com/go/kkn.fi/proj%23a/x"},
-		{"custom space", "/proj%20a/x", custom, "https://docs.example.com/go/kkn.fi/proj%20a/x"},
+		{"custom space", "/proj/a%20x", custom, "https://docs.example.com/go/kkn.fi/proj/a%20x"},
 		{"custom slash", "/proj%2Fa/x", custom, "https://docs.example.com/go/kkn.fi/proj%2Fa/x"},
 		{"github question mark", "/proj%3Fa=b/x", github, "https://github.com/kare/proj%3Fa=b"},
 		{"github hash", "/proj%23a/x", github, "https://github.com/kare/proj%23a"},
-		{"github space", "/proj%20a/x", github, "https://github.com/kare/proj%20a"},
 		// The repository is the first component of the decoded path, so an
 		// escaped slash ends its name.
 		{"github slash", "/proj%2Fa/x", github, "https://github.com/kare/proj"},
@@ -406,8 +405,7 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 		{"pkg.go.dev percent sign", "/proj%253Fa/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%253Fa/x"},
 		{"github percent sign", "/proj%253Fa/x", github, "https://github.com/kare/proj%253Fa"},
 		// A line break must not reach the header.
-		{"pkg.go.dev line break", "/proj%0d%0aX:y/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%0d%0aX:y/x"},
-		{"github line break", "/proj%0d%0aX:y/x", github, "https://github.com/kare/proj%0D%0AX:y"},
+		{"pkg.go.dev line break", "/proj/%0d%0aX:y", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj/%0d%0aX:y"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -1004,6 +1002,10 @@ func TestPathWithoutRepository(t *testing.T) {
 		{name: "browser escaped slash and dot dot, github", path: "/a%2F..%2Fx", moduleServer: "https://github.com/kare"},
 		{name: "browser dot at the end", path: "/a/."},
 		{name: "go tool dot dot after repository", path: "/a/../x?go-get=1"},
+		{name: "browser space", path: "/%20x"},
+		{name: "browser line break, github", path: "/proj%0d%0aX:y/x", moduleServer: "https://github.com/kare"},
+		{name: "go tool space", path: "/%20x?go-get=1"},
+		{name: "go tool no-break space, cmd", path: "/cmd/a%C2%A0b?go-get=1"},
 		{name: "go tool dot", path: "/./x?go-get=1"},
 		{name: "go tool dot dot", path: "/../x?go-get=1"},
 		{name: "go tool escaped dot dot", path: "/%2e%2e/x?go-get=1"},

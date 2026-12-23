@@ -123,7 +123,7 @@ func FuzzServeHTTP(f *testing.F) {
 			wantCode = http.StatusNotFound
 		case domain == "" && (goTool || !gitHub):
 			wantCode = http.StatusBadRequest
-		case repo == "" || repo == "." || repo == ".." || hasDots:
+		case repo == "" || repo == "." || repo == ".." || hasDots || len(strings.Fields("x"+repo+"x")) > 1:
 			wantCode = http.StatusNotFound
 		case goTool:
 			wantCode = http.StatusOK
@@ -140,8 +140,12 @@ func FuzzServeHTTP(f *testing.F) {
 				return
 			}
 			want := domain + prefix + repo + " git https://vcs.example/kare/" + url.PathEscape(repo)
-			if got := goImport(t, w.Body.String()); got != want {
+			got := goImport(t, w.Body.String())
+			if got != want {
 				t.Errorf("go-import is %q, want %q", got, want)
+			}
+			if len(strings.Fields(got)) != 3 {
+				t.Errorf("go-import %q does not have three fields", got)
 			}
 		case http.StatusTemporaryRedirect:
 			want := "https://pkg.go.dev/" + escapeNonASCII(domain) + r.URL.EscapedPath()
