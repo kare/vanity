@@ -599,6 +599,44 @@ func TestVCSURLRequired(t *testing.T) {
 	}
 }
 
+func TestVCSURLValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		valid bool
+	}{
+		{name: "https", value: "https://github.com/kare", valid: true},
+		{name: "ssh", value: "ssh://git@github.com/kare", valid: true},
+		{name: "git+ssh", value: "git+ssh://git@example.com/kare", valid: true},
+		{name: "port", value: "https://git.example.com:8443/kare", valid: true},
+		{name: "escaped space", value: "https://example.com/a%20b", valid: true},
+		{name: "blank", value: " "},
+		{name: "without scheme", value: "github.com/kare"},
+		{name: "without scheme, port", value: "localhost:8080/kare"},
+		{name: "without host", value: "https:///kare"},
+		{name: "path only", value: "/"},
+		{name: "scp syntax", value: "git@github.com:kare"},
+		{name: "space in path", value: "https://example.com/a b"},
+		{name: "trailing space", value: "https://github.com/kare "},
+		{name: "no-break space", value: "https://example.com/a\u00a0b"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL(test.value),
+			)
+			if test.valid && err != nil {
+				t.Errorf("expected %q to be valid, but got error: %v", test.value, err)
+			}
+			if !test.valid && err == nil {
+				t.Errorf("expected an error for %q", test.value)
+			}
+		})
+	}
+}
+
 func TestModuleServerURLInvalid(t *testing.T) {
 	tests := []struct {
 		name         string

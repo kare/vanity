@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"unicode"
 )
 
 type (
@@ -243,6 +244,10 @@ func VCS(vcs string) Option {
 	}
 }
 
+func hasSpace(s string) bool {
+	return strings.ContainsFunc(s, unicode.IsSpace)
+}
+
 func addSuffixSlash(s string) string {
 	if strings.HasSuffix(s, "/") {
 		return s
@@ -258,6 +263,17 @@ func VCSURL(vcsURL string) Option {
 		v := h.(*handler)
 		if vcsURL == "" {
 			return errors.New("vanity: vcs url is empty")
+		}
+		u, err := url.Parse(vcsURL)
+		if err != nil {
+			return fmt.Errorf("vanity: vcs url: %w", err)
+		}
+		if u.Scheme == "" || u.Host == "" {
+			return fmt.Errorf("vanity: vcs url %q is not an absolute url", vcsURL)
+		}
+		// The go tool splits the go-import tag at white space.
+		if hasSpace(vcsURL) {
+			return fmt.Errorf("vanity: vcs url %q has white space", vcsURL)
 		}
 		v.vcsURL = addSuffixSlash(vcsURL)
 		return nil
