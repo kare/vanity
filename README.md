@@ -61,7 +61,8 @@ Always set [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) in production.
 Without it the domain comes from the request's `Host` header, so a client can
 make the server advertise import paths under any domain. Request values are
 escaped, so this cannot inject markup, but behind a cache a spoofed response
-could be served to other clients.
+could be served to other clients. A request without a host name gets
+`400 Bad Request` if the response needs the domain.
 
 ## Options
 The handler is configured with [`Option`](https://pkg.go.dev/kkn.fi/vanity#Option)s

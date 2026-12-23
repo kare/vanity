@@ -483,6 +483,46 @@ func TestDomainFromHost(t *testing.T) {
 	}
 }
 
+func TestRequestWithoutHost(t *testing.T) {
+	tests := []struct {
+		name     string
+		path     string
+		status   int
+		location string
+	}{
+		{name: "index page", path: "/", status: http.StatusOK},
+		{name: "robots.txt", path: "/robots.txt", status: http.StatusOK},
+		{name: "static file", path: "/.static/", status: http.StatusOK},
+		{name: "browser to GitHub", path: "/project/sub", status: http.StatusTemporaryRedirect, location: "https://github.com/kare/project"},
+		{name: "go tool", path: "/project?go-get=1", status: http.StatusBadRequest},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.ModuleServerURL("https://github.com/kare"),
+				vanity.StaticDir("testdata", "/.static/"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, test.path, nil)
+			req.Host = ""
+			srv.ServeHTTP(rec, req)
+			if rec.Code != test.status {
+				t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+			}
+			if location := rec.Header().Get("Location"); location != test.location {
+				t.Errorf("expected location %q, but got %q", test.location, location)
+			}
+		})
+	}
+}
+
 func TestDomainOptionWithoutHost(t *testing.T) {
 	srv, err := vanity.NewHandlerWithOptions(
 		vanity.VCSURL("https://github.com/kare"),
