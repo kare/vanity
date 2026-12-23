@@ -121,6 +121,13 @@ if test "$local_head" != "$remote_head"; then
 	exit 1
 fi
 
+# The CI workflow runs all checks as "Build" for every commit on the branch.
+build=$(gh api "repos/{owner}/{repo}/commits/${local_head}/check-runs?check_name=Build" \
+	--jq '.check_runs[0] | .conclusion // .status // "missing"')
+if test "$build" != "success"; then
+	die "the check 'Build' of ${local_head:0:7} is '$build', not 'success'"
+fi
+
 if $dryrun; then
 	echo "$NAME: dry run: would tag ${local_head:0:7} as '$tag', push it to '$REMOTE' and create a GitHub release (pre-release: $prerelease) with these notes:" 1>&2
 	# Release notes are generated from pull request labels (.github/release.yml).
