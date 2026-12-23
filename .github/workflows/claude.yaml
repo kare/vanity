@@ -103,5 +103,6 @@ jobs:
             the nearest changed line and name the right file and line. An inline
             comment blocks the merge until it is resolved, so report all other
             findings only in your summary comment. List the blocking findings
-            there too. Do not repeat a finding that already has an inline comment."
+            there too. Do not repeat a finding that already has an inline comment.
+            Do not use inline comments for anything but reviews."
             --allowedTools "mcp__github_inline_comment__create_inline_comment${{ steps.origin.outputs.fork == 'false' && ',Bash(go build:*),Bash(go test:*),Bash(go vet:*),Bash(gofmt:*)' || '' }}"
