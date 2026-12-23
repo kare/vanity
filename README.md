@@ -183,5 +183,5 @@ make cover
 Releases are made from an up-to-date `main` with
 [`release.bash`](release.bash). Check first with a dry run:
 ```bash
-./release.bash -n 1.2.3
+./release.bash -n 2.0.0
 ```
