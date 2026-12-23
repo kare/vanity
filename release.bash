@@ -28,6 +28,9 @@ cd "$root"
 if ! MODULE=$(awk '$1 == "module" { print $2; exit }' go.mod); then
 	die "could not read '$root/go.mod'"
 fi
+if test -z "$MODULE"; then
+	die "no module path in '$root/go.mod'"
+fi
 
 dryrun=false
 while getopts "hn" arg; do
