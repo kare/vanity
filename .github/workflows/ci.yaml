@@ -24,9 +24,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # go.mod's minimum Go version runs every check.
+          # The minimum Go version of the library.
           - go-version-file: go.mod
-          # The newest Go release builds and tests.
+          # The newest Go release.
           - go-version: stable
     steps:
       - uses: actions/checkout@v7.0.1
@@ -38,65 +38,5 @@ jobs:
           go-version-file: ${{ matrix.go-version-file }}
           check-latest: true
           cache: false
-      - name: Go build
-        run: |
-          os=(darwin linux)
-          arch=(amd64 arm64)
-          for goos in "${os[@]}"
-          do
-            for goarch in "${arch[@]}"
-            do
-              go clean -i
-              echo "Building GOOS=$goos GOARCH=$goarch"
-              CGO_ENABLED=0 GOOS=$goos GOARCH=$goarch go build -trimpath
-            done
-          done
-      - name: Run unit tests
-        if: matrix.go-version-file == 'go.mod'
-        run: |
-          coverage_file=$(mktemp -t unit-test-coverage-XXXXXXXXXX)
-          go test -short -coverprofile $coverage_file ./...
-          go tool cover -func $coverage_file
-          go tool cover -html $coverage_file -o "$RUNNER_TEMP/unit-test-coverage.html"
-      - name: Upload unit test coverage report
-        if: matrix.go-version-file == 'go.mod'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: unit-test-coverage
-          path: ${{ runner.temp }}/unit-test-coverage.html
-      - name: Run integration tests
-        if: matrix.go-version-file == 'go.mod'
-        run: |
-          coverage_file=$(mktemp -t integration-test-coverage-XXXXXXXXXX)
-          go test -coverprofile $coverage_file ./...
-          go tool cover -func $coverage_file
-          go tool cover -html $coverage_file -o "$RUNNER_TEMP/integration-test-coverage.html"
-      - name: Upload integration test coverage report
-        if: matrix.go-version-file == 'go.mod'
-        uses: actions/upload-artifact@v7.0.2
-        with:
-          name: integration-test-coverage
-          path: ${{ runner.temp }}/integration-test-coverage.html
-      - name: Run tests with race detector
-        run: go test -race ./...
-      - name: Run vet
-        run: go vet ./...
-      - name: Run staticcheck
-        if: matrix.go-version-file == 'go.mod'
-        run: go tool -modfile=tools/go.mod staticcheck ./...
-      - name: Check source is go fmt simplified
-        if: matrix.go-version-file == 'go.mod'
-        run: diff -u <(gofmt -s -d ./) <(echo -n)
-      - name: Check running go mod tidy doesn't generate changes
-        if: matrix.go-version-file == 'go.mod'
-        run: |
-          go mod tidy -diff
-          go -C tools mod tidy -diff
-      - name: Check running go generate doesn't generate changes
-        if: matrix.go-version-file == 'go.mod'
-        run: |
-          go generate ./...
-          # Coverage reports are written to $RUNNER_TEMP, so any change in
-          # the working tree, new files included, comes from go generate.
-          git status --porcelain
-          test -z "$(git status --porcelain)"
+      - name: Run all checks and tests
+        run: make test
