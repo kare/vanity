@@ -83,8 +83,9 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if h.domain != "" {
 		domain = h.domain
 	}
-	// Respond to Go tool with vcs info meta tag
-	if r.FormValue("go-get") == "1" {
+	// Respond to Go tool with vcs info meta tag. The parameter is read from the
+	// URL, because FormValue would also read the request body.
+	if r.URL.Query().Get("go-get") == "1" {
 		prefix, repo, ok := repoRoot(r.URL.Path)
 		if !ok {
 			http.NotFound(w, r)
