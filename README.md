@@ -183,5 +183,7 @@ make cover
 Releases are made from an up-to-date `main` with
 [`release.bash`](release.bash). Check first with a dry run:
 ```bash
-./release.bash -n 1.2.3
+./release.bash -n 2.0.0
 ```
+A version with a pre-release part, such as `2.0.0-rc.1`, becomes a pre-release on
+GitHub and is not shown as the latest release.
