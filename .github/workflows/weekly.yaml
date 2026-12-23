@@ -24,7 +24,8 @@ jobs:
           # workflow, but not its content.
           cache: false
       - name: Run each fuzz test for 5 minutes
-        run: make fuzz FUZZTIME=5m
+        # -k runs the second test even if the first one fails.
+        run: make -k fuzz FUZZTIME=5m
       - name: Save the failing input
         if: failure()
         uses: actions/upload-artifact@v7.0.2

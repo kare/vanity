@@ -28,13 +28,12 @@ staticcheck:
 vulncheck:
 	go tool -modfile=tools/go.mod govulncheck ./...
 
-# go test fuzzes one target at a time.
 FUZZTIME = 30s
 
-.PHONY: fuzz
-fuzz:
-	go test -run='^$$' -fuzz='^FuzzServeHTTP$$' -fuzztime=$(FUZZTIME) .
-	go test -run='^$$' -fuzz='^FuzzURLOptions$$' -fuzztime=$(FUZZTIME) .
+.PHONY: fuzz FuzzServeHTTP FuzzURLOptions
+fuzz: FuzzServeHTTP FuzzURLOptions
+FuzzServeHTTP FuzzURLOptions:
+	go test -run='^$$' -fuzz='^$@$$' -fuzztime=$(FUZZTIME) .
 
 .PHONY: cover
 cover:
