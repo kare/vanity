@@ -84,7 +84,25 @@ jobs:
             https://github.com/samber/cc.git
           plugins: |
             cc-skills-golang@samber
+          # The "Protect main" ruleset blocks a merge until every inline comment
+          # is resolved, so only blocking findings are posted inline. The
+          # instructions are not in the prompt input, because that would turn
+          # off the mode that answers @claude.
+          #
           # Let Claude build, test and vet the code it reviews, but only when
           # the code comes from this repository (see Check pull request origin).
-          claude_args: >-
-            ${{ steps.origin.outputs.fork == 'false' && '--allowedTools "Bash(go build:*),Bash(go test:*),Bash(go vet:*),Bash(gofmt:*)"' || '' }}
+          claude_args: |
+            --append-system-prompt "When you review a pull request, post each
+            finding that must be fixed before the merge as an inline comment.
+            Blocking means a bug, a security problem, a failing check, or a
+            breaking change that is not marked as one. Preferences, nits and
+            optional improvements never block. Use the tool
+            mcp__github_inline_comment__create_inline_comment with
+            confirmed set to true. Post one comment per finding, on the changed
+            line that it is about. If the problem is outside the diff, comment on
+            the nearest changed line and name the right file and line. An inline
+            comment blocks the merge until it is resolved, so report all other
+            findings only in your summary comment. List the blocking findings
+            there too. Do not repeat a finding that already has an inline comment.
+            Do not use inline comments for anything but reviews."
+            --allowedTools "mcp__github_inline_comment__create_inline_comment${{ steps.origin.outputs.fork == 'false' && ',Bash(go build:*),Bash(go test:*),Bash(go vet:*),Bash(gofmt:*)' || '' }}"
