@@ -12,8 +12,13 @@ build:
 	go build $(name)
 
 .PHONY: test
-test:
-	go test -v $(name)
+test: staticcheck
+	@files=$$(gofmt -s -l *.go) || exit 1; \
+	test -z "$$files" || { echo "not formatted, run make fmt:" $$files >&2; exit 1; }
+	go mod tidy -diff
+	go -C tools mod tidy -diff
+	go vet ./...
+	go test -race ./...
 
 $(GOIMPORTS):
 	go install golang.org/x/tools/cmd/goimports@latest
