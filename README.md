@@ -143,6 +143,8 @@ Requires Go 1.26 or later.
 go get kkn.fi/vanity/v2
 ```
 
+To upgrade from v1, see [Migrating from v1 to v2](MIGRATION.md).
+
 ## Development
 New features and bug fixes must include unit tests.
 
