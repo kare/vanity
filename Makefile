@@ -24,6 +24,14 @@ fmt:
 staticcheck:
 	go tool -modfile=tools/go.mod staticcheck ./...
 
+# go test fuzzes one target at a time.
+FUZZTIME = 30s
+
+.PHONY: fuzz
+fuzz:
+	go test -run='^$$' -fuzz='^FuzzServeHTTP$$' -fuzztime=$(FUZZTIME) .
+	go test -run='^$$' -fuzz='^FuzzURLOptions$$' -fuzztime=$(FUZZTIME) .
+
 .PHONY: cover
 cover:
 	go test -coverprofile=coverage.out ./...

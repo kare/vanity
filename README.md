@@ -169,6 +169,13 @@ make staticcheck
 ```
 Its version is in [`tools/go.mod`](tools/go.mod), which Dependabot updates.
 
+Run each fuzz test for 30 seconds, or for another time with `FUZZTIME=5m`:
+```bash
+make fuzz
+```
+A failing input is saved in `testdata/fuzz`. Commit it with the fix, so that
+`make test` runs it from then on.
+
 Show test coverage in a browser:
 ```bash
 make cover
