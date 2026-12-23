@@ -31,13 +31,3 @@ cover:
 	go test -coverprofile=coverage.out $(name)/...
 	go tool cover -html=coverage.out
 	@$(RM) -f coverage.out
-
-.PHONY: heat
-heat:
-	go test -covermode=count -coverprofile=count.out $(name)/...
-	go tool cover -html=count.out
-	@$(RM) -f count.out
-
-.PHONY: clean
-clean:
-	go clean
