@@ -51,9 +51,10 @@ func DefaultIndexPageHandler(indexFilePath string) http.Handler {
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
+	// The body is written for HEAD too: the net/http server discards it.
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		// RFC 9110 requires the header in a 405 response.
-		w.Header().Set("Allow", http.MethodGet)
+		w.Header().Set("Allow", "GET, HEAD")
 		status := http.StatusMethodNotAllowed
 		http.Error(w, http.StatusText(status), status)
 		return
@@ -421,7 +422,8 @@ func StaticDir(path, URLPath string) Option {
 	}
 }
 
-// IndexPageHandler sets a handler for index.html page.
+// IndexPageHandler sets a handler for index.html page. It gets GET and HEAD
+// requests.
 func IndexPageHandler(index http.Handler) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)

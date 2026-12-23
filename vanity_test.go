@@ -26,7 +26,7 @@ func TestHTTPMethodsSupport(t *testing.T) {
 		},
 		{
 			method: http.MethodHead,
-			status: http.StatusMethodNotAllowed,
+			status: http.StatusOK,
 		},
 		{
 			method: http.MethodPost,
@@ -1280,6 +1280,114 @@ func TestModuleServerURLGitHubWithoutHost(t *testing.T) {
 	}
 }
 
+func TestHeadMatchesGet(t *testing.T) {
+	h, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.Domain("kkn.fi"),
+		vanity.StaticDir("testdata", "/static"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The HTTP server leaves out the body, so a recorder is not enough.
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	client := srv.Client()
+	client.CheckRedirect = func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+	fetch := func(t *testing.T, method, path string) (*http.Response, string) {
+		t.Helper()
+		req, err := http.NewRequest(method, srv.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = res.Body.Close() }()
+		body, err := io.ReadAll(res.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res, string(body)
+	}
+
+	tests := []struct {
+		path   string
+		status int
+	}{
+		{path: "/", status: http.StatusOK},
+		{path: "/robots.txt", status: http.StatusOK},
+		{path: "/foo?go-get=1", status: http.StatusOK},
+		{path: "/foo", status: http.StatusTemporaryRedirect},
+		{path: "/static", status: http.StatusMovedPermanently},
+		{path: "/static/", status: http.StatusOK},
+		{path: "/static/missing", status: http.StatusNotFound},
+		{path: "/cmd/?go-get=1", status: http.StatusNotFound},
+	}
+	for _, test := range tests {
+		t.Run(test.path, func(t *testing.T) {
+			get, _ := fetch(t, http.MethodGet, test.path)
+			head, body := fetch(t, http.MethodHead, test.path)
+			if get.StatusCode != test.status || head.StatusCode != test.status {
+				t.Errorf("expected response status %v, but got %v for GET and %v for HEAD", test.status, get.StatusCode, head.StatusCode)
+			}
+			if body != "" {
+				t.Errorf("expected no body for HEAD, but got %q", body)
+			}
+			for _, name := range []string{"Content-Type", "Location"} {
+				if g, h := get.Header.Get(name), head.Header.Get(name); g != h {
+					t.Errorf("expected %s %q as for GET, but got %q", name, g, h)
+				}
+			}
+			// The length can be left out for HEAD, as http.Redirect does.
+			const length = "Content-Length"
+			if g, h := get.Header.Get(length), head.Header.Get(length); h != "" && g != h {
+				t.Errorf("expected %s %q as for GET, but got %q", length, g, h)
+			}
+		})
+	}
+}
+
+func TestHeadWithoutHost(t *testing.T) {
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodHead, "/foo", nil)
+	req.Host = ""
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("expected response status %v, but got %v", http.StatusBadRequest, rec.Code)
+	}
+}
+
+func TestIndexPageHandlerGetsHead(t *testing.T) {
+	var method string
+	index := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method = r.Method
+	})
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.IndexPageHandler(index),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodHead, addr+"/", nil))
+	if method != http.MethodHead {
+		t.Errorf("expected the index page handler to get %v, but got %q", http.MethodHead, method)
+	}
+}
+
 func TestAllowHeader(t *testing.T) {
 	tests := []struct {
 		method string
@@ -1287,12 +1395,12 @@ func TestAllowHeader(t *testing.T) {
 		status int
 		want   string
 	}{
-		{method: http.MethodPost, path: "/", status: http.StatusMethodNotAllowed, want: "GET"},
-		{method: http.MethodPost, path: "/gist", status: http.StatusMethodNotAllowed, want: "GET"},
-		{method: http.MethodHead, path: "/gist", status: http.StatusMethodNotAllowed, want: "GET"},
-		{method: http.MethodOptions, path: "/gist?go-get=1", status: http.StatusMethodNotAllowed, want: "GET"},
-		{method: http.MethodPost, path: "/robots.txt", status: http.StatusMethodNotAllowed, want: "GET"},
-		{method: http.MethodDelete, path: "/static/a.css", status: http.StatusMethodNotAllowed, want: "GET"},
+		{method: http.MethodPost, path: "/", status: http.StatusMethodNotAllowed, want: "GET, HEAD"},
+		{method: http.MethodPost, path: "/gist", status: http.StatusMethodNotAllowed, want: "GET, HEAD"},
+		{method: http.MethodHead, path: "/gist", status: http.StatusTemporaryRedirect, want: ""},
+		{method: http.MethodOptions, path: "/gist?go-get=1", status: http.StatusMethodNotAllowed, want: "GET, HEAD"},
+		{method: http.MethodPost, path: "/robots.txt", status: http.StatusMethodNotAllowed, want: "GET, HEAD"},
+		{method: http.MethodDelete, path: "/static/a.css", status: http.StatusMethodNotAllowed, want: "GET, HEAD"},
 		{method: http.MethodGet, path: "/gist", status: http.StatusTemporaryRedirect, want: ""},
 	}
 	for _, test := range tests {
