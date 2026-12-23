@@ -776,6 +776,32 @@ func TestNilOptions(t *testing.T) {
 	}
 }
 
+func TestDomainWithPath(t *testing.T) {
+	h, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.Domain("example.com/go"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := http.StripPrefix("/go", h)
+
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://example.com/go/foo/bar?go-get=1", nil))
+	tag := `<meta name="go-import" content="example.com/go/foo git https://github.com/kare/foo">`
+	if got := rec.Body.String(); got != tag {
+		t.Errorf("expected meta tag %q, but got %q", tag, got)
+	}
+
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://example.com/go/foo/bar", nil))
+	const location = "https://pkg.go.dev/example.com/go/foo/bar"
+	if got := rec.Header().Get("Location"); got != location {
+		t.Errorf("expected location %q, but got %q", location, got)
+	}
+}
+
 func TestOptionErrorsNameValidValues(t *testing.T) {
 	tests := []struct {
 		name string
