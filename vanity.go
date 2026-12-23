@@ -296,8 +296,10 @@ func ModuleServerURL(moduleServerURL string) Option {
 // and searchable (r-x) by user, group and others.
 var ErrNotReadable = errors.New("vanity: static dir path directory is not readable")
 
-// StaticDir serves a file system directory over HTTP. Given path is the local
-// file system path to directory. Given urlPath is the path portion of the URL for the server.
+// StaticDir serves a file system directory over HTTP. path is the local file
+// system path of the directory. URLPath is the URL path to serve it under: both
+// "/static" and "/static/" serve the files below /static/, and neither matches
+// /staticcheck. Only "/static" also serves the path /static itself.
 func StaticDir(path, URLPath string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
