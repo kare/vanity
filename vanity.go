@@ -56,7 +56,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	if h.static != nil && strings.HasPrefix(r.URL.Path, h.static.uRLPath) {
+	if h.static != nil && h.static.contains(r.URL.Path) {
 		h.static.fs.ServeHTTP(w, r)
 		return
 	}
@@ -126,6 +126,14 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	url := h.browserURL(domain, r.URL.EscapedPath(), repo)
 	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
+}
+
+// contains reports whether the request path is the static URL path or below it.
+// Without a trailing slash "/static" contains "/static/a.css", but not
+// "/staticcheck".
+func (s *staticDir) contains(path string) bool {
+	rest, ok := strings.CutPrefix(path, s.uRLPath)
+	return ok && (rest == "" || strings.HasSuffix(s.uRLPath, "/") || strings.HasPrefix(rest, "/"))
 }
 
 // repoRoot splits a request path into the import path prefix ("/" or
@@ -288,8 +296,10 @@ func ModuleServerURL(moduleServerURL string) Option {
 // and searchable (r-x) by user, group and others.
 var ErrNotReadable = errors.New("vanity: static dir path directory is not readable")
 
-// StaticDir serves a file system directory over HTTP. Given path is the local
-// file system path to directory. Given urlPath is the path portion of the URL for the server.
+// StaticDir serves a file system directory over HTTP. path is the local file
+// system path of the directory. URLPath is the URL path to serve it under: both
+// "/static" and "/static/" serve the files below /static/, and neither matches
+// /staticcheck. Only "/static" also serves the path /static itself.
 func StaticDir(path, URLPath string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)

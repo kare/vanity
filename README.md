@@ -87,8 +87,9 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
   the standard [`log.Logger`](https://pkg.go.dev/log#Logger). Defaults to
   standard error.
 - [`StaticDir`](https://pkg.go.dev/kkn.fi/vanity#StaticDir) serves a directory of
-  static files, such as images and CSS, under a URL path. The directory must be
-  readable and searchable (`r-x`) by user, group and others; otherwise
+  static files, such as images and CSS, under a URL path. The URL path matches
+  whole path components: `/static` does not match `/staticcheck`. The directory
+  must be readable and searchable (`r-x`) by user, group and others; otherwise
   `NewHandlerWithOptions` returns
   [`ErrNotReadable`](https://pkg.go.dev/kkn.fi/vanity#ErrNotReadable).
 - [`IndexPageHandler`](https://pkg.go.dev/kkn.fi/vanity#IndexPageHandler) sets the
