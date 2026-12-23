@@ -80,7 +80,9 @@ An empty `Domain` is still accepted and means the host of the request.
 - Escaped characters in the path stay escaped.
 
 ### Domain from the request
-These apply only without the option `Domain`:
+v1 used the `Host` header of the request as it was, so the import path could have
+a port, such as `kkn.fi:8080/project`. These apply only without the option
+`Domain`:
 - The port is left out, upper case letters become lower case, and one trailing
   dot is removed: `KKN.fi:8080` gives `kkn.fi`.
 - A request gets `400 Bad Request` if it has no host that an import path can
