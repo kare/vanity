@@ -121,7 +121,8 @@ if test "$local_head" != "$remote_head"; then
 	exit 1
 fi
 
-# The CI workflow runs all checks as "Build" for every commit on the branch.
+# "Build" is the check that main requires: all checks with the Go version of
+# go.mod.
 build=$(gh api "repos/{owner}/{repo}/commits/${local_head}/check-runs?check_name=Build" \
 	--jq '.check_runs[0] | .conclusion // .status // "missing"')
 if test "$build" != "success"; then
