@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"kkn.fi/vanity"
+	"kkn.fi/vanity/v2"
 )
 
 func tmpdir(t *testing.T) string {

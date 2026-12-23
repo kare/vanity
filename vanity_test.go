@@ -11,7 +11,7 @@ import (
 	"strings"
 	"testing"
 
-	"kkn.fi/vanity"
+	"kkn.fi/vanity/v2"
 )
 
 var addr = "https://kkn.fi"

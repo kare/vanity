@@ -1,7 +1,7 @@
 # kkn.fi/vanity
 [![CI](https://github.com/kare/vanity/actions/workflows/ci.yaml/badge.svg)](https://github.com/kare/vanity/actions/workflows/ci.yaml)
-[![Go Reference](https://pkg.go.dev/badge/kkn.fi/vanity.svg)](https://pkg.go.dev/kkn.fi/vanity)
-[![GoReportCard](https://goreportcard.com/badge/kkn.fi/vanity)](https://goreportcard.com/report/kkn.fi/vanity)
+[![Go Reference](https://pkg.go.dev/badge/kkn.fi/vanity/v2.svg)](https://pkg.go.dev/kkn.fi/vanity/v2)
+[![GoReportCard](https://goreportcard.com/badge/kkn.fi/vanity/v2)](https://goreportcard.com/report/kkn.fi/vanity/v2)
 
 Package vanity is an HTTP handler for Go vanity import paths. It answers the
 `go` tool with a `go-import` meta tag that points to the source code
@@ -13,7 +13,7 @@ repository, and redirects browsers to the package documentation.
   `https://github.com/kare`. The repository name is appended to it.
 - **Domain** is the internet address where the vanity server is hosted, such as
   `kkn.fi`. It is taken from the HTTP request unless it is set with
-  [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain).
+  [`Domain`](https://pkg.go.dev/kkn.fi/vanity/v2#Domain).
 - **Path** is the path of the Go package within the domain, such as
   `/cmd/tcpproxy` in `kkn.fi/cmd/tcpproxy`.
 
@@ -58,7 +58,7 @@ With this configuration `go get kkn.fi/project/sub/package` fetches
 `https://pkg.go.dev/kkn.fi/project/sub/package`.
 
 ### Set the domain in production
-Always set [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) in production.
+Always set [`Domain`](https://pkg.go.dev/kkn.fi/vanity/v2#Domain) in production.
 Without it the domain comes from the request's `Host` header, so a client can
 make the server advertise import paths under any domain. Request values are
 escaped, so this cannot inject markup, but behind a cache a spoofed response
@@ -66,22 +66,22 @@ could be served to other clients. A request without a host name gets
 `400 Bad Request` if the response needs the domain.
 
 ## Options
-The handler is configured with [`Option`](https://pkg.go.dev/kkn.fi/vanity#Option)s
-passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerWithOptions):
-- [`VCSURL`](https://pkg.go.dev/kkn.fi/vanity#VCSURL) sets the VCS URL. Required:
+The handler is configured with [`Option`](https://pkg.go.dev/kkn.fi/vanity/v2#Option)s
+passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity/v2#NewHandlerWithOptions):
+- [`VCSURL`](https://pkg.go.dev/kkn.fi/vanity/v2#VCSURL) sets the VCS URL. Required:
   without it `NewHandlerWithOptions` returns an error. It must be an absolute URL,
   such as `https://github.com/kare` or `ssh://git@github.com/kare`, without a
   fragment.
-- [`VCS`](https://pkg.go.dev/kkn.fi/vanity#VCS) sets the version control system:
+- [`VCS`](https://pkg.go.dev/kkn.fi/vanity/v2#VCS) sets the version control system:
   `git`, `hg`, `svn`, `bzr`, `fossil` or `mod`. Defaults to `git`. With `mod`,
   `VCSURL` is the address of a
   [Go module proxy](https://go.dev/ref/mod#serving-from-proxy), and the
   repository name is not appended to it.
-- [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) sets the domain. Defaults to
+- [`Domain`](https://pkg.go.dev/kkn.fi/vanity/v2#Domain) sets the domain. Defaults to
   the request's host without the port; see [Set the domain in production](#set-the-domain-in-production).
   It must be a host name in lower case, without a scheme and a port. A path, such
   as `example.com/go`, is allowed when the handler is mounted under it.
-- [`ModuleServerURL`](https://pkg.go.dev/kkn.fi/vanity#ModuleServerURL) sets where
+- [`ModuleServerURL`](https://pkg.go.dev/kkn.fi/vanity/v2#ModuleServerURL) sets where
   browsers are redirected:
 	- `https://pkg.go.dev/` (default) redirects to the package's documentation.
 	- `https://github.com/YOUR_USERNAME/` redirects to the package's repository.
@@ -91,28 +91,28 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
 
   The URL must be an absolute `http` or `https` URL without a query or a
   fragment; otherwise `NewHandlerWithOptions` returns an error.
-- [`Log`](https://pkg.go.dev/kkn.fi/vanity#Log) sets the
-  [`Logger`](https://pkg.go.dev/kkn.fi/vanity#Logger), which is compatible with
+- [`Log`](https://pkg.go.dev/kkn.fi/vanity/v2#Log) sets the
+  [`Logger`](https://pkg.go.dev/kkn.fi/vanity/v2#Logger), which is compatible with
   the standard [`log.Logger`](https://pkg.go.dev/log#Logger). Defaults to
   standard error.
-- [`StaticDir`](https://pkg.go.dev/kkn.fi/vanity#StaticDir) serves a directory of
+- [`StaticDir`](https://pkg.go.dev/kkn.fi/vanity/v2#StaticDir) serves a directory of
   static files, such as images and CSS, under a URL path. The URL path matches
   whole path components: `/static` does not match `/staticcheck`. It must begin
   with a slash and must not be the root `/`. The directory
   must be readable and searchable (`r-x`) by user, group and others; otherwise
   `NewHandlerWithOptions` returns
-  [`ErrNotReadable`](https://pkg.go.dev/kkn.fi/vanity#ErrNotReadable). A
+  [`ErrNotReadable`](https://pkg.go.dev/kkn.fi/vanity/v2#ErrNotReadable). A
   directory without `index.html` gets `404 Not Found`; its files are not listed.
-- [`IndexPageHandler`](https://pkg.go.dev/kkn.fi/vanity#IndexPageHandler) sets the
+- [`IndexPageHandler`](https://pkg.go.dev/kkn.fi/vanity/v2#IndexPageHandler) sets the
   handler for the front page `/`. Defaults to `index.html` in the static
   directory. Without either, `/` gets `404 Not Found`.
-- [`RobotsTxt`](https://pkg.go.dev/kkn.fi/vanity#RobotsTxt) sets the contents of
+- [`RobotsTxt`](https://pkg.go.dev/kkn.fi/vanity/v2#RobotsTxt) sets the contents of
   [`/robots.txt`](https://www.robotstxt.org). Defaults to
-  [`DefaultRobotsTxt`](https://pkg.go.dev/kkn.fi/vanity#DefaultRobotsTxt).
+  [`DefaultRobotsTxt`](https://pkg.go.dev/kkn.fi/vanity/v2#DefaultRobotsTxt).
 
 ## Installation
 ```bash
-go get kkn.fi/vanity
+go get kkn.fi/vanity/v2
 ```
 
 ## Development

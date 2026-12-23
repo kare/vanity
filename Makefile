@@ -3,7 +3,7 @@ SHELL := /bin/bash
 .SHELLFLAGS := --norc --noprofile -e -u -o pipefail -c
 .DEFAULT_GOAL := build
 
-name := kkn.fi/vanity
+name := kkn.fi/vanity/v2
 
 GOIMPORTS := $(GOPATH)/bin/goimports
 STATICCHECK := $(GOPATH)/bin/staticcheck
