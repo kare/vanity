@@ -239,8 +239,13 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 func VCS(vcs string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
-		v.vcs = vcs
-		return nil
+		switch vcs {
+		case "git", "hg", "svn", "bzr", "fossil", "mod":
+			v.vcs = vcs
+			return nil
+		default:
+			return fmt.Errorf("vanity: unknown version control type %q", vcs)
+		}
 	}
 }
 

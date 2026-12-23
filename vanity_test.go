@@ -637,6 +637,41 @@ func TestVCSURLValidation(t *testing.T) {
 	}
 }
 
+func TestVCSValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		valid bool
+	}{
+		{name: "git", value: "git", valid: true},
+		{name: "hg", value: "hg", valid: true},
+		{name: "svn", value: "svn", valid: true},
+		{name: "bzr", value: "bzr", valid: true},
+		{name: "fossil", value: "fossil", valid: true},
+		{name: "mod", value: "mod", valid: true},
+		{name: "empty", value: ""},
+		{name: "unknown", value: "cvs"},
+		{name: "upper case", value: "Git"},
+		{name: "space", value: "git "},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.VCS(test.value),
+			)
+			if test.valid && err != nil {
+				t.Errorf("expected %q to be valid, but got error: %v", test.value, err)
+			}
+			if !test.valid && err == nil {
+				t.Errorf("expected an error for %q", test.value)
+			}
+		})
+	}
+}
+
 func TestModuleServerURLInvalid(t *testing.T) {
 	tests := []struct {
 		name         string
