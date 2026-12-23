@@ -183,12 +183,22 @@ func FuzzURLOptions(f *testing.F) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		want = strings.TrimSuffix(moduleServerURL, "/") + "/" + domain + "/repo/sub"
+		path := "/" + domain + "/repo/sub"
 		if name := strings.ToLower(moduleServer.Hostname()); name == "github.com" || name == "www.github.com" {
-			want = strings.TrimSuffix(moduleServerURL, "/") + "/repo"
+			path = "/repo"
 		}
-		if got := w.Header().Get("Location"); got != escapeNonASCII(want) {
-			t.Errorf("redirect to %q, want %q", got, escapeNonASCII(want))
+		want = escapeNonASCII(strings.TrimSuffix(moduleServerURL, "/") + path)
+		got = w.Header().Get("Location")
+		if got != want {
+			t.Errorf("redirect to %q, want %q", got, want)
+		}
+		// The path must not end up in the query or the fragment.
+		location, err := url.Parse(got)
+		if err != nil {
+			t.Fatalf("redirect to an invalid URL: %v", err)
+		}
+		if !strings.HasSuffix(location.Path, path) {
+			t.Errorf("the path of the redirect to %q does not end with %q", got, path)
 		}
 	})
 }
