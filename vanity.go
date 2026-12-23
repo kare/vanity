@@ -51,9 +51,10 @@ func DefaultIndexPageHandler(indexFilePath string) http.Handler {
 }
 
 func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
+	// The HTTP server leaves out the body of the response to HEAD.
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		// RFC 9110 requires the header in a 405 response.
-		w.Header().Set("Allow", http.MethodGet)
+		w.Header().Set("Allow", "GET, HEAD")
 		status := http.StatusMethodNotAllowed
 		http.Error(w, http.StatusText(status), status)
 		return
