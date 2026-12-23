@@ -12,7 +12,7 @@ function usage() {
 	echo "Usage: $NAME [-h] [-n] semver" 1>&2
 	echo "	-h Show help" 1>&2
 	echo "	-n Dry run: validate and show the release notes, do not tag or push" 1>&2
-	echo "Example: $NAME 0.2.7" 1>&2
+	echo "Example: $NAME 2.0.0" 1>&2
 }
 
 function die() {

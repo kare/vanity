@@ -36,6 +36,6 @@ jobs:
       # Requesting the version from the module proxy adds it to the module
       # index and to pkg.go.dev (https://pkg.go.dev/about#adding-a-package).
       - env:
-          GO_MODULE_PATH: kkn.fi/vanity
+          GO_MODULE_PATH: kkn.fi/vanity/v2
           VERSION: ${{ github.event.release.tag_name }}
         run: curl --fail --silent --show-error --retry 3 "https://proxy.golang.org/${GO_MODULE_PATH}/@v/${VERSION}.info"
