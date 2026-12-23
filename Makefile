@@ -1,13 +1,8 @@
-LANG := en_US.UTF-8
-SHELL := /bin/bash
-.SHELLFLAGS := --norc --noprofile -e -u -o pipefail -c
 .DEFAULT_GOAL := build
-
-name := kkn.fi/vanity/v2
 
 .PHONY: build
 build:
-	go build $(name)
+	go build ./...
 
 .PHONY: test
 test: staticcheck
@@ -28,6 +23,6 @@ staticcheck:
 
 .PHONY: cover
 cover:
-	go test -coverprofile=coverage.out $(name)/...
+	go test -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out
 	@$(RM) -f coverage.out
