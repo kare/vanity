@@ -21,14 +21,7 @@ func tmpdir(t *testing.T) string {
 	return dir
 }
 
-func integrationTest(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping integration test")
-	}
-}
-
 func TestStaticDirPermissionsIntegration(t *testing.T) {
-	integrationTest(t)
 	tests := []struct {
 		name        string
 		permissions fs.FileMode
@@ -88,7 +81,6 @@ func TestStaticDirPermissionsIntegration(t *testing.T) {
 }
 
 func TestStaticDirIntegration(t *testing.T) {
-	integrationTest(t)
 	tests := []struct {
 		name    string
 		path    string

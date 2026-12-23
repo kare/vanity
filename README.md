@@ -152,25 +152,16 @@ changes by these labels:
 ### Build, test and tools
 The [`Makefile`](Makefile) runs the Go compiler, tests and tools.
 
-Run all tests:
+Run all checks and tests:
 ```bash
 make test
 ```
-Run the short (unit) tests:
-```bash
-make test-unit
-```
-Run the long (integration) tests:
-```bash
-make test-integration
-```
+This checks the format, `go mod tidy`, `go vet` and `staticcheck`, and runs the
+tests with the race detector. It changes no files.
+
 Run `gofmt` with simplification:
 ```bash
 make fmt
-```
-Run `goimports`:
-```bash
-make goimports
 ```
 Run `staticcheck`:
 ```bash

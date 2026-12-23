@@ -1,37 +1,24 @@
-LANG := en_US.UTF-8
-SHELL := /bin/bash
-.SHELLFLAGS := --norc --noprofile -e -u -o pipefail -c
 .DEFAULT_GOAL := build
 
-name := kkn.fi/vanity/v2
-
-GOIMPORTS := $(GOPATH)/bin/goimports
+# Hidden directories are left out: .claude/worktrees has other checkouts.
+GO_FILES = $(shell find . -path './.?*' -prune -o -name '*.go' -print)
 
 .PHONY: build
 build:
-	go build $(name)
+	go build ./...
 
 .PHONY: test
-test: test-unit test-integration
-
-.PHONY: test-unit
-test-unit:
-	go test -v -short $(name)
-
-.PHONY: test-integration
-test-integration:
-	go test -v $(name)
-
-$(GOIMPORTS):
-	go install golang.org/x/tools/cmd/goimports@latest
+test: staticcheck
+	@files=$$(gofmt -s -l $(GO_FILES)) || exit 1; \
+	test -z "$$files" || { echo "not formatted, run make fmt:" $$files >&2; exit 1; }
+	go mod tidy -diff
+	go -C tools mod tidy -diff
+	go vet ./...
+	go test -race ./...
 
 .PHONY: fmt
 fmt:
-	gofmt -w -s .
-
-.PHONY: goimports
-goimports: fmt $(GOIMPORTS)
-	$(GOIMPORTS) -w .
+	gofmt -w -s $(GO_FILES)
 
 .PHONY: staticcheck
 staticcheck:
@@ -39,16 +26,6 @@ staticcheck:
 
 .PHONY: cover
 cover:
-	go test -coverprofile=coverage.out $(name)/...
+	go test -coverprofile=coverage.out ./...
 	go tool cover -html=coverage.out
 	@$(RM) -f coverage.out
-
-.PHONY: heat
-heat:
-	go test -covermode=count -coverprofile=count.out $(name)/...
-	go tool cover -html=count.out
-	@$(RM) -f count.out
-
-.PHONY: clean
-clean:
-	go clean
