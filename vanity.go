@@ -328,7 +328,7 @@ func Domain(domain string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
 		if domain != "" && !isImportPrefix(domain) {
-			return fmt.Errorf("vanity: invalid domain %q: want a lower case host name, such as example.com", domain)
+			return fmt.Errorf("vanity: invalid domain %q: want a lower case host name, optionally with a path, such as example.com or example.com/go", domain)
 		}
 		v.domain = domain
 		return nil

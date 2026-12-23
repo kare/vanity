@@ -819,7 +819,7 @@ func TestOptionErrorsNameValidValues(t *testing.T) {
 		want string
 	}{
 		{name: "vcs", opt: vanity.VCS("cvs"), want: "want git, hg, svn, bzr, fossil or mod"},
-		{name: "domain", opt: vanity.Domain("https://kkn.fi"), want: "want a lower case host name, such as example.com"},
+		{name: "domain", opt: vanity.Domain("https://kkn.fi"), want: "want a lower case host name, optionally with a path, such as example.com or example.com/go"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
