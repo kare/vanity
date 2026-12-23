@@ -295,6 +295,11 @@ func VCSURL(vcsURL string) Option {
 		if u.Scheme == "" || u.Host == "" {
 			return fmt.Errorf("vanity: vcs url %q is not an absolute url", vcsURL)
 		}
+		// The repository name is appended to the URL, so it would end up in the
+		// fragment, which is not sent to the server.
+		if strings.Contains(vcsURL, "#") {
+			return fmt.Errorf("vanity: vcs url %q has a fragment", vcsURL)
+		}
 		// The go tool splits the go-import tag at white space.
 		if hasSpace(vcsURL) {
 			return fmt.Errorf("vanity: vcs url %q has white space", vcsURL)

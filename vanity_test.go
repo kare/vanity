@@ -616,6 +616,8 @@ func TestVCSURLValidation(t *testing.T) {
 		{name: "without host", value: "https:///kare"},
 		{name: "path only", value: "/"},
 		{name: "scp syntax", value: "git@github.com:kare"},
+		{name: "fragment", value: "https://github.com/kare#top"},
+		{name: "query", value: "https://example.com/git?p=", valid: true},
 		{name: "space in path", value: "https://example.com/a b"},
 		{name: "trailing space", value: "https://github.com/kare "},
 		{name: "no-break space", value: "https://example.com/a\u00a0b"},
