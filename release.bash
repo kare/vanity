@@ -4,7 +4,6 @@ set -e -u -o pipefail
 
 REMOTE="${REMOTE:-origin}"
 BRANCH="${BRANCH:-main}"
-MODULE=$(awk '$1 == "module" { print $2; exit }' "$(dirname "$0")/go.mod")
 NAME=$(basename "$0")
 
 function usage() {
@@ -19,6 +18,16 @@ function die() {
 	echo "$NAME: error: $*" 1>&2
 	exit 1
 }
+
+# Read go.mod from the repository that is tagged, which is the one of the
+# current directory and not always the one of this script.
+if ! root=$(git rev-parse --show-toplevel); then
+	die "not in a git repository"
+fi
+cd "$root"
+if ! MODULE=$(awk '$1 == "module" { print $2; exit }' go.mod); then
+	die "could not read '$root/go.mod'"
+fi
 
 dryrun=false
 while getopts "hn" arg; do
