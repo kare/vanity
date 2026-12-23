@@ -253,19 +253,28 @@ func VCS(vcs string) Option {
 }
 
 // isImportPrefix reports whether an import path can begin with domain: a host
-// name, optionally followed by a path, such as example.com/go. The go tool
-// allows only lower case ASCII letters, digits, dots and hyphens in the host.
+// name, optionally followed by a path, such as example.com/go. The rules are
+// those of the go tool for module paths, except that the host needs no dot, so
+// that localhost can be used in tests.
 func isImportPrefix(domain string) bool {
-	host, _, _ := strings.Cut(domain, "/")
-	if host == "" || strings.HasPrefix(host, ".") || strings.HasSuffix(host, ".") {
-		return false
-	}
-	for _, c := range host {
-		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '.' && c != '-' {
+	for i, elem := range strings.Split(domain, "/") {
+		isHost := i == 0
+		if elem == "" || strings.HasPrefix(elem, ".") || strings.HasSuffix(elem, ".") {
 			return false
 		}
+		if isHost && strings.HasPrefix(elem, "-") {
+			return false
+		}
+		for _, c := range elem {
+			switch {
+			case 'a' <= c && c <= 'z', '0' <= c && c <= '9', c == '.', c == '-':
+			case !isHost && ('A' <= c && c <= 'Z' || c == '_' || c == '~'):
+			default:
+				return false
+			}
+		}
 	}
-	return !strings.HasSuffix(domain, "/") && !strings.ContainsAny(domain, "?#") && !hasSpace(domain)
+	return true
 }
 
 func hasSpace(s string) bool {
