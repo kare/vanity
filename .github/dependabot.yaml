@@ -35,3 +35,4 @@ updates:
     # named here.
     allow:
       - dependency-name: honnef.co/go/tools
+      - dependency-name: golang.org/x/vuln

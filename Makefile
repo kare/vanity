@@ -24,6 +24,17 @@ fmt:
 staticcheck:
 	go tool -modfile=tools/go.mod staticcheck ./...
 
+.PHONY: vulncheck
+vulncheck:
+	go tool -modfile=tools/go.mod govulncheck ./...
+
+FUZZTIME = 30s
+
+.PHONY: fuzz FuzzServeHTTP FuzzURLOptions
+fuzz: FuzzServeHTTP FuzzURLOptions
+FuzzServeHTTP FuzzURLOptions:
+	go test -run='^$$' -fuzz='^$@$$' -fuzztime=$(FUZZTIME) .
+
 .PHONY: cover
 cover:
 	go test -coverprofile=coverage.out ./...
