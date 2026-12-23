@@ -101,8 +101,8 @@ Set `Domain` to avoid both.
   `/static/`.
 
 ### Module proxy
-With `VCS("mod")` the `go-import` tag has `VCSURL` as it is. v1 appended the
-repository name to it. If your proxy was set up to answer below that name, such
+With `VCS("mod")` the `go-import` tag has only `VCSURL`, without a trailing
+slash. v1 appended the repository name to it. If your proxy was set up to answer below that name, such
 as `/project/kkn.fi/project/@v/list`, it must answer `/kkn.fi/project/@v/list`.
 
 ### Other requests
