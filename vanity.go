@@ -521,7 +521,8 @@ var ErrNotReadable = errors.New("vanity: static dir path directory is not readab
 // /staticcheck. Only "/static" also redirects the path /static to /static/.
 // URLPath must begin with a slash, must not be the root "/" and must not have
 // empty or dot elements, as in "/a//b" and "/a/../b". The files of a directory
-// are not listed: without index.html it gets 404 Not Found.
+// are not listed: without index.html it gets 404 Not Found. Symbolic links are
+// followed, also out of the directory, as in http.Dir.
 func StaticDir(path, URLPath string) Option {
 	return func(v *handler) error {
 		// Request paths begin with a slash, and the root would hide all packages.
