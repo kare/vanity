@@ -81,6 +81,14 @@ func TestStaticDirPermissionsIntegration(t *testing.T) {
 }
 
 func TestStaticDirIntegration(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(dir, "file")
+	if err := os.WriteFile(file, nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name    string
 		path    string
@@ -88,21 +96,21 @@ func TestStaticDirIntegration(t *testing.T) {
 	}{
 		{
 			name:    "local directory not found",
-			path:    "/not/found",
+			path:    filepath.Join(dir, "missing"),
 			wantErr: true,
 		},
 		{
 			name:    "local directory found",
-			path:    "/tmp",
+			path:    dir,
 			wantErr: false,
 		},
 		{
 			name:    "directory is a file",
-			path:    "/etc/passwd",
+			path:    file,
 			wantErr: true,
 		},
 		{
-			name:    "directory doesn't have read permissions",
+			name:    "empty path",
 			path:    "",
 			wantErr: true,
 		},

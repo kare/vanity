@@ -159,6 +159,10 @@ func TestDomainOptionBrowserGoDoc(t *testing.T) {
 }
 
 func TestIndexPageNotFound(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name string
 		url  string
@@ -181,7 +185,7 @@ func TestIndexPageNotFound(t *testing.T) {
 			srv, err := vanity.NewHandlerWithOptions(
 				vanity.VCSURL("https://github.com/kare"),
 				vanity.Log(log.New(io.Discard, "", 0)),
-				vanity.StaticDir("/tmp", "/.static/"),
+				vanity.StaticDir(dir, "/.static/"),
 			)
 			if err != nil {
 				t.Error(err)
