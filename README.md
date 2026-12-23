@@ -157,7 +157,7 @@ Run all checks and tests:
 make test
 ```
 This checks the format, `go mod tidy`, `go vet` and `staticcheck`, and runs the
-tests with the race detector. It changes no files.
+tests with the race detector. It changes no files. CI runs the same command.
 
 Run `gofmt` with simplification:
 ```bash
