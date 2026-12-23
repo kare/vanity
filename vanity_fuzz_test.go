@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -56,6 +57,12 @@ func readRequest(target, host string) (r *http.Request, ok bool) {
 	return r, err == nil
 }
 
+// Hosts that an import path can begin with, but for the names of Windows devices.
+var (
+	validHost  = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9-])?$`)
+	deviceName = regexp.MustCompile(`^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)`)
+)
+
 func FuzzServeHTTP(f *testing.F) {
 	f.Add("/", "kkn.fi", false, false)
 	f.Add("/robots.txt", "kkn.fi", false, false)
@@ -65,6 +72,8 @@ func FuzzServeHTTP(f *testing.F) {
 	f.Add("/%22%3E%3Cscript%3E?go-get=1", "kkn.fi", false, true)
 	f.Add("/a%23b/c%20d?go-get=1", "kkn.fi", false, false)
 	f.Add("/a%3Fb", "kkn.fi", false, true)
+	f.Add("/vanity", "a:b:c", false, false)
+	f.Add("/vanity?go-get=1", "KKN.fi", false, false)
 	f.Add("//example.com/%2e%2e", "", false, true)
 	f.Add("/../vanity?go-get=1", "kkn.fi", false, false)
 	f.Add("/vanity?go-get=1", "", false, true)
@@ -76,7 +85,10 @@ func FuzzServeHTTP(f *testing.F) {
 			t.Skip()
 		}
 		opts := []vanity.Option{vanity.VCSURL("https://vcs.example/kare")}
-		domain := (&url.URL{Host: r.Host}).Hostname()
+		domain := strings.ToLower((&url.URL{Host: r.Host}).Hostname())
+		if !validHost.MatchString(domain) || deviceName.MatchString(domain) {
+			domain = ""
+		}
 		if setDomain {
 			domain = "kkn.fi"
 			opts = append(opts, vanity.Domain(domain))

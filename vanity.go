@@ -97,8 +97,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 	domain := h.domain
 	if domain == "" {
-		// An import path cannot contain a port.
-		domain = (&url.URL{Host: r.Host}).Hostname()
+		domain = requestDomain(r.Host)
 	}
 	// The parameter is read from the URL, because FormValue would also read the
 	// request body.
@@ -147,6 +146,18 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	url := h.browserURL(domain, r.URL.EscapedPath(), repo)
 	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
+}
+
+// requestDomain returns the domain in the Host header host. It is empty if an
+// import path cannot begin with it. Host names are not case sensitive, but
+// import paths are and have the host in lower case.
+func requestDomain(host string) string {
+	// An import path cannot contain a port.
+	domain := strings.ToLower((&url.URL{Host: host}).Hostname())
+	if strings.Contains(domain, "/") || !isImportPrefix(domain) {
+		return ""
+	}
+	return domain
 }
 
 // noListing is a file system for http.FileServer that hides the directories
@@ -403,8 +414,9 @@ func VCSURL(vcsURL string) Option {
 }
 
 // Domain sets the hostname of the vanity server. Domain defaults to HTTP request
-// hostname without the port. Without either, requests that need the domain get
-// 400 Bad Request.
+// hostname in lower case and without the port. An empty domain means the default
+// too. If the request has no hostname that an import path can begin with, such as
+// an IPv6 address, requests that need the domain get 400 Bad Request.
 //
 // The domain must be a host name with only lower case ASCII letters, digits,
 // dots and hyphens, without a scheme and a port. Write an internationalized name

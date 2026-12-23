@@ -456,6 +456,15 @@ func TestDomainFromHost(t *testing.T) {
 		{name: "go tool", host: "kkn.fi", path: goTool, status: http.StatusOK, body: tag},
 		{name: "go tool with port", host: "kkn.fi:8080", path: goTool, status: http.StatusOK, body: tag},
 		{name: "go tool without host", path: goTool, status: http.StatusBadRequest},
+		{name: "browser, upper case", host: "KKN.fi", path: browser, status: http.StatusTemporaryRedirect, location: "https://pkg.go.dev/kkn.fi/project/sub"},
+		{name: "go tool, upper case", host: "KKN.fi:8080", path: goTool, status: http.StatusOK, body: tag},
+		{name: "browser, two ports", host: "a:b:c", path: browser, status: http.StatusBadRequest},
+		{name: "go tool, two ports", host: "a:b:c", path: goTool, status: http.StatusBadRequest},
+		{name: "browser, dots", host: "..", path: browser, status: http.StatusBadRequest},
+		{name: "browser, slash", host: "kkn.fi/x", path: browser, status: http.StatusBadRequest},
+		{name: "go tool, IPv6 address", host: "[::1]:8080", path: goTool, status: http.StatusBadRequest},
+		{name: "go tool, IPv4 address", host: "127.0.0.1:8080", path: "/x?go-get=1", status: http.StatusOK, body: `<meta name="go-import" content="127.0.0.1/x git https://github.com/kare/x">`},
+		{name: "go tool, markup", host: `evil.example"><script>alert(1)</script>`, path: goTool, status: http.StatusBadRequest},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -1135,16 +1144,10 @@ func TestGoToolEscapesMetaTag(t *testing.T) {
 	tests := []struct {
 		name string
 		url  string
-		host string
 	}{
 		{
 			name: "path",
 			url:  `https://kkn.fi/x%22%3E%3Cscript%3Ealert(1)%3C/script%3E?go-get=1`,
-		},
-		{
-			name: "host header",
-			url:  "https://kkn.fi/vanity?go-get=1",
-			host: `evil.example"><script>alert(1)</script>`,
 		},
 	}
 	for _, test := range tests {
@@ -1160,9 +1163,6 @@ func TestGoToolEscapesMetaTag(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, test.url, nil)
-			if test.host != "" {
-				req.Host = test.host
-			}
 			srv.ServeHTTP(rec, req)
 			res := rec.Result()
 			body, _ := io.ReadAll(res.Body)
