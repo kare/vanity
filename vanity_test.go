@@ -996,6 +996,8 @@ func TestStaticDirRedirectsToSlash(t *testing.T) {
 		{name: "query", urlPath: "/static", path: "/static?v=1", location: "static/?v=1"},
 		{name: "two components", urlPath: "/a/b", path: "/a/b", location: "b/"},
 		{name: "escaped", urlPath: "/a b?", path: "/a%20b%3F", location: "a%20b%3F/"},
+		{name: "escaped query", urlPath: "/static", path: "/static?x=a%0d%0ab&y=//example.com", location: "static/?x=a%0d%0ab&y=//example.com"},
+		{name: "escaped letter", urlPath: "/static", path: "/%73tatic", location: "static/"},
 		{name: "not a host", urlPath: "//example.com", path: "//example.com", location: "example.com/"},
 		{name: "not a scheme", urlPath: "/a:b", path: "/a:b", location: "./a:b/"},
 	}
