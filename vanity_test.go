@@ -1830,6 +1830,10 @@ func TestRobotsTxt(t *testing.T) {
 			name:  "GET custom /robots.txt",
 			value: `robots are here`,
 		},
+		{
+			name:  "GET /robots.txt that looks like HTML",
+			value: `<!-- robots are here -->`,
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -1848,6 +1852,9 @@ func TestRobotsTxt(t *testing.T) {
 			res := rec.Result()
 			if res.StatusCode != http.StatusOK {
 				t.Errorf("%v: expected response status 200, but got %v", test.name, res.StatusCode)
+			}
+			if ct := res.Header.Get("Content-Type"); ct != "text/plain; charset=utf-8" {
+				t.Errorf("expected plain text content type, but got %q", ct)
 			}
 
 			body, _ := io.ReadAll(res.Body)
