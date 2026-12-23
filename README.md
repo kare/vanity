@@ -68,13 +68,18 @@ could be served to other clients. A request without a host name gets
 The handler is configured with [`Option`](https://pkg.go.dev/kkn.fi/vanity#Option)s
 passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerWithOptions):
 - [`VCSURL`](https://pkg.go.dev/kkn.fi/vanity#VCSURL) sets the VCS URL. Required:
-  without it `NewHandlerWithOptions` returns an error.
-- [`VCS`](https://pkg.go.dev/kkn.fi/vanity#VCS) sets the version control system.
-  Defaults to `git`. With `mod`, `VCSURL` is the address of a
+  without it `NewHandlerWithOptions` returns an error. It must be an absolute URL,
+  such as `https://github.com/kare` or `ssh://git@github.com/kare`, without a
+  fragment.
+- [`VCS`](https://pkg.go.dev/kkn.fi/vanity#VCS) sets the version control system:
+  `git`, `hg`, `svn`, `bzr`, `fossil` or `mod`. Defaults to `git`. With `mod`,
+  `VCSURL` is the address of a
   [Go module proxy](https://go.dev/ref/mod#serving-from-proxy), and the
   repository name is not appended to it.
 - [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) sets the domain. Defaults to
   the request's host without the port; see [Set the domain in production](#set-the-domain-in-production).
+  It must be a host name in lower case, without a scheme and a port. A path, such
+  as `example.com/go`, is allowed when the handler is mounted under it.
 - [`ModuleServerURL`](https://pkg.go.dev/kkn.fi/vanity#ModuleServerURL) sets where
   browsers are redirected:
 	- `https://pkg.go.dev/` (default) redirects to the package's documentation.
@@ -91,7 +96,8 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
   standard error.
 - [`StaticDir`](https://pkg.go.dev/kkn.fi/vanity#StaticDir) serves a directory of
   static files, such as images and CSS, under a URL path. The URL path matches
-  whole path components: `/static` does not match `/staticcheck`. The directory
+  whole path components: `/static` does not match `/staticcheck`. It must begin
+  with a slash and must not be the root `/`. The directory
   must be readable and searchable (`r-x`) by user, group and others; otherwise
   `NewHandlerWithOptions` returns
   [`ErrNotReadable`](https://pkg.go.dev/kkn.fi/vanity#ErrNotReadable).

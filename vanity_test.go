@@ -599,6 +599,244 @@ func TestVCSURLRequired(t *testing.T) {
 	}
 }
 
+func TestVCSURLValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		valid bool
+	}{
+		{name: "https", value: "https://github.com/kare", valid: true},
+		{name: "ssh", value: "ssh://git@github.com/kare", valid: true},
+		{name: "git+ssh", value: "git+ssh://git@example.com/kare", valid: true},
+		{name: "port", value: "https://git.example.com:8443/kare", valid: true},
+		{name: "escaped space", value: "https://example.com/a%20b", valid: true},
+		{name: "blank", value: " "},
+		{name: "without scheme", value: "github.com/kare"},
+		{name: "without scheme, port", value: "localhost:8080/kare"},
+		{name: "without host", value: "https:///kare"},
+		{name: "host without scheme", value: "//github.com/kare"},
+		{name: "path only", value: "/"},
+		{name: "scp syntax", value: "git@github.com:kare"},
+		{name: "fragment", value: "https://github.com/kare#top"},
+		{name: "query", value: "https://example.com/git?p=", valid: true},
+		{name: "space in path", value: "https://example.com/a b"},
+		{name: "trailing space", value: "https://github.com/kare "},
+		{name: "no-break space", value: "https://example.com/a\u00a0b"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL(test.value),
+			)
+			if test.valid && err != nil {
+				t.Errorf("expected %q to be valid, but got error: %v", test.value, err)
+			}
+			if !test.valid && err == nil {
+				t.Errorf("expected an error for %q", test.value)
+			}
+		})
+	}
+}
+
+func TestVCSValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		valid bool
+	}{
+		{name: "git", value: "git", valid: true},
+		{name: "hg", value: "hg", valid: true},
+		{name: "svn", value: "svn", valid: true},
+		{name: "bzr", value: "bzr", valid: true},
+		{name: "fossil", value: "fossil", valid: true},
+		{name: "mod", value: "mod", valid: true},
+		{name: "empty", value: ""},
+		{name: "unknown", value: "cvs"},
+		{name: "upper case", value: "Git"},
+		{name: "space", value: "git "},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.VCS(test.value),
+			)
+			if test.valid && err != nil {
+				t.Errorf("expected %q to be valid, but got error: %v", test.value, err)
+			}
+			if !test.valid && err == nil {
+				t.Errorf("expected an error for %q", test.value)
+			}
+		})
+	}
+}
+
+func TestDomainValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		valid bool
+	}{
+		{name: "domain", value: "kkn.fi", valid: true},
+		{name: "empty", value: "", valid: true},
+		{name: "localhost", value: "localhost", valid: true},
+		{name: "path", value: "example.com/go", valid: true},
+		{name: "scheme", value: "https://kkn.fi"},
+		{name: "port", value: "kkn.fi:8080"},
+		{name: "trailing slash", value: "kkn.fi/"},
+		{name: "path only", value: "/go"},
+		{name: "digits and hyphen", value: "my-host1.example.com", valid: true},
+		{name: "upper case", value: "KKN.fi"},
+		{name: "not ASCII", value: "m\u00fcnchen.example.com"},
+		{name: "punycode", value: "xn--mnchen-3ya.example.com", valid: true},
+		{name: "invalid character", value: "kkn<x.fi"},
+		{name: "leading hyphen", value: "-kkn.fi"},
+		{name: "underscore", value: "k_n.fi"},
+		{name: "path with all allowed characters", value: "example.com/-Go_1.x~y", valid: true},
+		{name: "double slash in path", value: "example.com//go"},
+		{name: "dot segment in path", value: "example.com/.."},
+		{name: "trailing dot in path", value: "example.com/go."},
+		{name: "query in path", value: "example.com/go?x=1"},
+		{name: "fragment in path", value: "example.com/go#x"},
+		{name: "escape in path", value: "example.com/a%20b"},
+		{name: "not ASCII in path", value: "example.com/\u00e9"},
+		{name: "leading dot", value: ".kkn.fi"},
+		{name: "trailing dot", value: "kkn.fi."},
+		{name: "user info", value: "kare@kkn.fi"},
+		{name: "query", value: "kkn.fi?x=1"},
+		{name: "fragment", value: "kkn.fi#x"},
+		{name: "blank", value: " "},
+		{name: "trailing space", value: "kkn.fi "},
+		{name: "space in path", value: "kkn.fi/a b"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.Domain(test.value),
+			)
+			if test.valid && err != nil {
+				t.Errorf("expected %q to be valid, but got error: %v", test.value, err)
+			}
+			if !test.valid && err == nil {
+				t.Errorf("expected an error for %q", test.value)
+			}
+		})
+	}
+}
+
+func TestStaticDirURLPathValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		valid bool
+	}{
+		{name: "path", value: "/static", valid: true},
+		{name: "trailing slash", value: "/static/", valid: true},
+		{name: "two components", value: "/a/b", valid: true},
+		{name: "empty", value: ""},
+		{name: "root", value: "/"},
+		{name: "only slashes", value: "//"},
+		{name: "without leading slash", value: "static"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.StaticDir("testdata", test.value),
+			)
+			if test.valid && err != nil {
+				t.Errorf("expected %q to be valid, but got error: %v", test.value, err)
+			}
+			if !test.valid && err == nil {
+				t.Errorf("expected an error for %q", test.value)
+			}
+		})
+	}
+}
+
+func TestNilOptions(t *testing.T) {
+	tests := []struct {
+		name string
+		opt  vanity.Option
+	}{
+		{name: "option", opt: nil},
+		{name: "logger", opt: vanity.Log(nil)},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			defer func() {
+				if r := recover(); r != nil {
+					t.Errorf("expected an error, but got panic: %v", r)
+				}
+			}()
+			if _, err := vanity.NewHandlerWithOptions(vanity.VCSURL("https://github.com/kare"), test.opt); err == nil {
+				t.Error("expected an error")
+			}
+		})
+	}
+}
+
+func TestDomainWithPath(t *testing.T) {
+	h, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.Domain("example.com/go"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := http.StripPrefix("/go", h)
+
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://example.com/go/foo/bar?go-get=1", nil))
+	tag := `<meta name="go-import" content="example.com/go/foo git https://github.com/kare/foo">`
+	if got := rec.Body.String(); got != tag {
+		t.Errorf("expected meta tag %q, but got %q", tag, got)
+	}
+
+	rec = httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "https://example.com/go/foo/bar", nil))
+	const location = "https://pkg.go.dev/example.com/go/foo/bar"
+	if got := rec.Header().Get("Location"); got != location {
+		t.Errorf("expected location %q, but got %q", location, got)
+	}
+}
+
+func TestOptionErrorsNameValidValues(t *testing.T) {
+	tests := []struct {
+		name string
+		opt  vanity.Option
+		want string
+	}{
+		{name: "vcs", opt: vanity.VCS("cvs"), want: "want git, hg, svn, bzr, fossil or mod"},
+		{name: "domain", opt: vanity.Domain("https://kkn.fi"), want: "want a lower case host name, optionally with a path, such as example.com or example.com/go"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(vanity.VCSURL("https://github.com/kare"), test.opt)
+			if err == nil {
+				t.Fatal("expected an error")
+			}
+			if !strings.Contains(err.Error(), test.want) {
+				t.Errorf("expected error to contain %q, but got %q", test.want, err)
+			}
+		})
+	}
+}
+
 func TestModuleServerURLInvalid(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -911,7 +1149,7 @@ func TestStaticDir(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, test.url, nil)
 			srv, err := vanity.NewHandlerWithOptions(
 				vanity.VCSURL("https://github.com/kare"),
-				vanity.StaticDir("testdata", "dir"),
+				vanity.StaticDir("testdata", "/dir"),
 				vanity.Log(log.New(io.Discard, "", 0)),
 			)
 			if err != nil {

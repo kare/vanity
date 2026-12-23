@@ -10,6 +10,7 @@ import (
 	"os"
 	"path"
 	"strings"
+	"unicode"
 )
 
 type (
@@ -223,6 +224,9 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 		robotsTxt:       DefaultRobotsTxt,
 	}
 	for _, option := range opts {
+		if option == nil {
+			return nil, errors.New("vanity: option is nil")
+		}
 		if err := option(v); err != nil {
 			return nil, err
 		}
@@ -233,14 +237,48 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	return v, nil
 }
 
-// VCS sets the version control type, such as git or hg. The type mod means that
-// the URL set with VCSURL is the address of a Go module proxy.
+// VCS sets the version control type: git, hg, svn, bzr, fossil or mod. The type
+// mod means that the URL set with VCSURL is the address of a Go module proxy.
 func VCS(vcs string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
-		v.vcs = vcs
-		return nil
+		switch vcs {
+		case "git", "hg", "svn", "bzr", "fossil", "mod":
+			v.vcs = vcs
+			return nil
+		default:
+			return fmt.Errorf("vanity: unknown version control type %q: want git, hg, svn, bzr, fossil or mod", vcs)
+		}
 	}
+}
+
+// isImportPrefix reports whether an import path can begin with domain: a host
+// name, optionally followed by a path, such as example.com/go. The rules are
+// those of the go tool for module paths, except that the host needs no dot, so
+// that localhost can be used in tests.
+func isImportPrefix(domain string) bool {
+	for i, elem := range strings.Split(domain, "/") {
+		isHost := i == 0
+		if elem == "" || strings.HasPrefix(elem, ".") || strings.HasSuffix(elem, ".") {
+			return false
+		}
+		if isHost && strings.HasPrefix(elem, "-") {
+			return false
+		}
+		for _, c := range elem {
+			switch {
+			case 'a' <= c && c <= 'z', '0' <= c && c <= '9', c == '.', c == '-':
+			case !isHost && ('A' <= c && c <= 'Z' || c == '_' || c == '~'):
+			default:
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func hasSpace(s string) bool {
+	return strings.ContainsFunc(s, unicode.IsSpace)
 }
 
 func addSuffixSlash(s string) string {
@@ -250,14 +288,30 @@ func addSuffixSlash(s string) string {
 	return s + "/"
 }
 
-// VCSURL sets the VCS repository url address. It is required and must not be
-// empty. The repository name is appended to it, unless the version control type
-// is mod.
+// VCSURL sets the VCS repository url address. It is required and must be an
+// absolute URL with a host, without a fragment and white space. The repository
+// name is appended to it, unless the version control type is mod.
 func VCSURL(vcsURL string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
 		if vcsURL == "" {
 			return errors.New("vanity: vcs url is empty")
+		}
+		u, err := url.Parse(vcsURL)
+		if err != nil {
+			return fmt.Errorf("vanity: vcs url: %w", err)
+		}
+		if u.Scheme == "" || u.Host == "" {
+			return fmt.Errorf("vanity: vcs url %q is not an absolute url", vcsURL)
+		}
+		// The repository name is appended to the URL, so it would end up in the
+		// fragment, which is not sent to the server.
+		if strings.Contains(vcsURL, "#") {
+			return fmt.Errorf("vanity: vcs url %q has a fragment", vcsURL)
+		}
+		// The go tool splits the go-import tag at white space.
+		if hasSpace(vcsURL) {
+			return fmt.Errorf("vanity: vcs url %q has white space", vcsURL)
 		}
 		v.vcsURL = addSuffixSlash(vcsURL)
 		return nil
@@ -267,18 +321,30 @@ func VCSURL(vcsURL string) Option {
 // Domain sets the hostname of the vanity server. Domain defaults to HTTP request
 // hostname without the port. Without either, requests that need the domain get
 // 400 Bad Request.
+//
+// The domain must be a host name with only lower case ASCII letters, digits,
+// dots and hyphens, without a scheme and a port. Write an internationalized name
+// in Punycode. The domain can have a path, such as example.com/go, when the
+// handler is mounted under that path with http.StripPrefix. The path can have
+// ASCII letters, digits and the characters - . _ ~ but no trailing slash.
 func Domain(domain string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
+		if domain != "" && !isImportPrefix(domain) {
+			return fmt.Errorf("vanity: invalid domain %q: want a lower case host name, optionally with a path, such as example.com or example.com/go", domain)
+		}
 		v.domain = domain
 		return nil
 	}
 }
 
-// Log sets the logger used by vanity package's error logger.
+// Log sets the logger used by vanity package's error logger. It must not be nil.
 func Log(l Logger) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
+		if l == nil {
+			return errors.New("vanity: logger is nil")
+		}
 		v.log = l
 		return nil
 	}
@@ -323,9 +389,14 @@ var ErrNotReadable = errors.New("vanity: static dir path directory is not readab
 // system path of the directory. URLPath is the URL path to serve it under: both
 // "/static" and "/static/" serve the files below /static/, and neither matches
 // /staticcheck. Only "/static" also redirects the path /static to /static/.
+// URLPath must begin with a slash and must not be the root "/".
 func StaticDir(path, URLPath string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
+		// Request paths begin with a slash, and the root would hide all packages.
+		if !strings.HasPrefix(URLPath, "/") || strings.Trim(URLPath, "/") == "" {
+			return fmt.Errorf("vanity: static dir url path %q is not a path below /", URLPath)
+		}
 		info, err := os.Stat(path)
 		if err != nil {
 			return fmt.Errorf("vanity: static dir path stat error: %w", err)
