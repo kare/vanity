@@ -13,6 +13,11 @@ updates:
       - kare
     labels:
       - ci
+    # One pull request for all updates, so CI runs only once.
+    groups:
+      actions:
+        patterns:
+          - "*"
   # The library has no dependencies; the Go tools are in tools/go.mod.
   - package-ecosystem: gomod
     directory: /tools
