@@ -93,8 +93,11 @@ jobs:
           # the code comes from this repository (see Check pull request origin).
           claude_args: |
             --append-system-prompt "When you review a pull request, post each
-            finding that must be fixed before the merge as an inline comment. Use
-            the tool mcp__github_inline_comment__create_inline_comment with
+            finding that must be fixed before the merge as an inline comment.
+            Blocking means a bug, a security problem, a failing check, or a
+            breaking change that is not marked as one. Preferences, nits and
+            optional improvements never block. Use the tool
+            mcp__github_inline_comment__create_inline_comment with
             confirmed set to true. Post one comment per finding, on the changed
             line that it is about. If the problem is outside the diff, comment on
             the nearest changed line and name the right file and line. An inline
