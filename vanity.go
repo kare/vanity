@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -233,7 +234,7 @@ func (s *staticDir) contains(path string) bool {
 
 // repoRoot splits a request path into the import path prefix ("/" or
 // "/cmd/") and the repository name, which is the first path component after
-// the prefix. ok is false when the path names no repository.
+// the prefix. ok is false when the path names no repository or has dot segments.
 func repoRoot(path string) (prefix, repo string, ok bool) {
 	prefix = "/"
 	const cmd = "/cmd/"
@@ -245,13 +246,12 @@ func repoRoot(path string) (prefix, repo string, ok bool) {
 	if len(components) == 0 {
 		return "", "", false
 	}
-	repo = components[0]
-	// Clients resolve dot segments in URLs, so these would lead to a parent
-	// of the repository instead of a repository.
-	if repo == "." || repo == ".." {
+	// Clients resolve dot segments in URLs, so these would lead to another
+	// package or to a parent of the repository.
+	if slices.Contains(components, ".") || slices.Contains(components, "..") {
 		return "", "", false
 	}
-	return prefix, repo, true
+	return prefix, components[0], true
 }
 
 // isCleanPath reports whether p, without one trailing slash, has no empty and no

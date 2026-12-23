@@ -34,8 +34,8 @@ repository, and redirects browsers to the package documentation.
 	  maps to `github.com/kare/project`.
 	- Packages under `/cmd/` map to the repository named after the `/cmd/`
 	  prefix: `kkn.fi/cmd/tcpproxy` maps to `github.com/kare/tcpproxy`.
-	- A path that names no repository, such as `/cmd/` or `/%2e%2e/x`, gets
-	  `404 Not Found`.
+	- A path that names no repository, such as `/cmd/`, or has dot segments, such
+	  as `/x/%2e%2e/y`, gets `404 Not Found`.
 - Serves only `GET` and `HEAD` requests; other methods get
   `405 Method Not Allowed`.
 

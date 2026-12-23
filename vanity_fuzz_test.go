@@ -71,6 +71,7 @@ func FuzzServeHTTP(f *testing.F) {
 	f.Add("/cmd/vanity?go-get=1", "", true, false)
 	f.Add("/%22%3E%3Cscript%3E?go-get=1", "kkn.fi", false, true)
 	f.Add("/a%23b/c%20d?go-get=1", "kkn.fi", false, false)
+	f.Add("/a/%2e%2e/%2e%2e/x", "kkn.fi", false, false)
 	f.Add("/a%3Fb", "kkn.fi", false, true)
 	f.Add("/vanity", "a:b:c", false, false)
 	f.Add("/vanity?go-get=1", "KKN.fi", false, false)
@@ -111,6 +112,8 @@ func FuzzServeHTTP(f *testing.F) {
 		}
 		repo, _, _ := strings.Cut(strings.TrimLeft(path, "/"), "/")
 
+		hasDots := strings.Contains(path+"/", "/./") || strings.Contains(path+"/", "/../")
+
 		goTool := r.URL.Query().Get("go-get") == "1"
 		var wantCode int
 		switch {
@@ -120,7 +123,7 @@ func FuzzServeHTTP(f *testing.F) {
 			wantCode = http.StatusNotFound
 		case domain == "" && (goTool || !gitHub):
 			wantCode = http.StatusBadRequest
-		case repo == "" || repo == "." || repo == "..":
+		case repo == "" || repo == "." || repo == ".." || hasDots:
 			wantCode = http.StatusNotFound
 		case goTool:
 			wantCode = http.StatusOK
