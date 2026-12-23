@@ -280,8 +280,8 @@ func addSuffixSlash(s string) string {
 }
 
 // VCSURL sets the VCS repository url address. It is required and must be an
-// absolute URL without white space. The repository name is appended to it,
-// unless the version control type is mod.
+// absolute URL with a host, without a fragment and white space. The repository
+// name is appended to it, unless the version control type is mod.
 func VCSURL(vcsURL string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
@@ -311,9 +311,10 @@ func VCSURL(vcsURL string) Option {
 
 // Domain sets the hostname of the vanity server. Domain defaults to HTTP request
 // hostname without the port. Without either, requests that need the domain get
-// 400 Bad Request. The domain must not have a scheme, a port or a trailing
-// slash. It can have a path, such as example.com/go, when the handler is mounted
-// under that path with http.StripPrefix.
+// 400 Bad Request. The domain must be a host name in lower case, without a
+// scheme and a port; write an internationalized name in Punycode. It can have a
+// path, such as example.com/go, when the handler is mounted under that path with
+// http.StripPrefix.
 func Domain(domain string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)

@@ -69,7 +69,8 @@ The handler is configured with [`Option`](https://pkg.go.dev/kkn.fi/vanity#Optio
 passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerWithOptions):
 - [`VCSURL`](https://pkg.go.dev/kkn.fi/vanity#VCSURL) sets the VCS URL. Required:
   without it `NewHandlerWithOptions` returns an error. It must be an absolute URL,
-  such as `https://github.com/kare` or `ssh://git@github.com/kare`.
+  such as `https://github.com/kare` or `ssh://git@github.com/kare`, without a
+  fragment.
 - [`VCS`](https://pkg.go.dev/kkn.fi/vanity#VCS) sets the version control system:
   `git`, `hg`, `svn`, `bzr`, `fossil` or `mod`. Defaults to `git`. With `mod`,
   `VCSURL` is the address of a
@@ -77,7 +78,7 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
   repository name is not appended to it.
 - [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) sets the domain. Defaults to
   the request's host without the port; see [Set the domain in production](#set-the-domain-in-production).
-  It must not have a scheme, a port or a trailing slash.
+  It must be a host name in lower case, without a scheme and a port.
 - [`ModuleServerURL`](https://pkg.go.dev/kkn.fi/vanity#ModuleServerURL) sets where
   browsers are redirected:
 	- `https://pkg.go.dev/` (default) redirects to the package's documentation.
