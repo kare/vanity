@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -1629,9 +1630,7 @@ func TestStaticDirHidesDirectoryWithoutIndex(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(test.method, addr+test.path, nil)
-			for name, values := range test.header {
-				req.Header[name] = values
-			}
+			maps.Copy(req.Header, test.header)
 			srv.ServeHTTP(rec, req)
 			if rec.Code != http.StatusNotFound {
 				t.Errorf("expected response status %v, but got %v", http.StatusNotFound, rec.Code)
