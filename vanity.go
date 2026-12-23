@@ -306,7 +306,7 @@ var ErrNotReadable = errors.New("vanity: static dir path directory is not readab
 // StaticDir serves a file system directory over HTTP. path is the local file
 // system path of the directory. URLPath is the URL path to serve it under: both
 // "/static" and "/static/" serve the files below /static/, and neither matches
-// /staticcheck. Only "/static" also serves the path /static itself.
+// /staticcheck. Only "/static" also redirects the path /static to /static/.
 func StaticDir(path, URLPath string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
