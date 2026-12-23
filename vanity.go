@@ -358,6 +358,10 @@ var ErrNotReadable = errors.New("vanity: static dir path directory is not readab
 func StaticDir(path, URLPath string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
+		// Request paths begin with a slash, and the root would hide all packages.
+		if !strings.HasPrefix(URLPath, "/") || strings.Trim(URLPath, "/") == "" {
+			return fmt.Errorf("vanity: static dir url path %q is not a path below /", URLPath)
+		}
 		info, err := os.Stat(path)
 		if err != nil {
 			return fmt.Errorf("vanity: static dir path stat error: %w", err)

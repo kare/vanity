@@ -711,6 +711,38 @@ func TestDomainValidation(t *testing.T) {
 	}
 }
 
+func TestStaticDirURLPathValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		valid bool
+	}{
+		{name: "path", value: "/static", valid: true},
+		{name: "trailing slash", value: "/static/", valid: true},
+		{name: "two components", value: "/a/b", valid: true},
+		{name: "empty", value: ""},
+		{name: "root", value: "/"},
+		{name: "only slashes", value: "//"},
+		{name: "without leading slash", value: "static"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.StaticDir("testdata", test.value),
+			)
+			if test.valid && err != nil {
+				t.Errorf("expected %q to be valid, but got error: %v", test.value, err)
+			}
+			if !test.valid && err == nil {
+				t.Errorf("expected an error for %q", test.value)
+			}
+		})
+	}
+}
+
 func TestModuleServerURLInvalid(t *testing.T) {
 	tests := []struct {
 		name         string
@@ -1023,7 +1055,7 @@ func TestStaticDir(t *testing.T) {
 			req := httptest.NewRequest(http.MethodGet, test.url, nil)
 			srv, err := vanity.NewHandlerWithOptions(
 				vanity.VCSURL("https://github.com/kare"),
-				vanity.StaticDir("testdata", "dir"),
+				vanity.StaticDir("testdata", "/dir"),
 				vanity.Log(log.New(io.Discard, "", 0)),
 			)
 			if err != nil {
