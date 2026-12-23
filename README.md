@@ -196,5 +196,7 @@ Releases are made from an up-to-date `main` with
 ./release.bash -n 2.0.0
 ```
 A version with a pre-release part, such as `2.0.0-rc.1`, becomes a pre-release on
-GitHub and is not shown as the latest release. The script stops if the check
-`Build` of the commit has not passed.
+GitHub and is not shown as the latest release. The script, also in a dry
+run, stops if the check `Build` of the commit has not passed. The release notes
+of a final version cover everything since the last final version, also after
+release candidates.
