@@ -79,9 +79,15 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	domain := r.Host
-	if h.domain != "" {
-		domain = h.domain
+	domain := h.domain
+	if domain == "" {
+		// An import path cannot contain a port.
+		domain = (&url.URL{Host: r.Host}).Hostname()
+	}
+	if domain == "" {
+		status := http.StatusBadRequest
+		http.Error(w, http.StatusText(status), status)
+		return
 	}
 	// Respond to Go tool with vcs info meta tag. The parameter is read from the
 	// URL, because FormValue would also read the request body.
@@ -223,7 +229,8 @@ func VCSURL(vcsURL string) Option {
 }
 
 // Domain sets the hostname of the vanity server. Domain defaults to HTTP request
-// hostname.
+// hostname without the port. Without either, requests for packages get 400 Bad
+// Request.
 func Domain(domain string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)

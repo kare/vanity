@@ -71,7 +71,7 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerW
 - [`VCS`](https://pkg.go.dev/kkn.fi/vanity#VCS) sets the version control system.
   Defaults to `git`.
 - [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) sets the domain. Defaults to
-  the request's host; see [Set the domain in production](#set-the-domain-in-production).
+  the request's host without the port; see [Set the domain in production](#set-the-domain-in-production).
 - [`ModuleServerURL`](https://pkg.go.dev/kkn.fi/vanity#ModuleServerURL) sets where
   browsers are redirected:
 	- `https://pkg.go.dev/` (default) redirects to the package's documentation.

@@ -433,6 +433,74 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 	}
 }
 
+func TestDomainFromHost(t *testing.T) {
+	const (
+		browser = "/project/sub"
+		goTool  = "/project/sub?go-get=1"
+		tag     = `<meta name="go-import" content="kkn.fi/project git https://github.com/kare/project">`
+	)
+	tests := []struct {
+		name     string
+		host     string
+		path     string
+		status   int
+		location string
+		body     string
+	}{
+		{name: "browser", host: "kkn.fi", path: browser, status: http.StatusTemporaryRedirect, location: "https://pkg.go.dev/kkn.fi/project/sub"},
+		{name: "browser with port", host: "kkn.fi:8080", path: browser, status: http.StatusTemporaryRedirect, location: "https://pkg.go.dev/kkn.fi/project/sub"},
+		{name: "browser without host", path: browser, status: http.StatusBadRequest},
+		{name: "browser with port only", host: ":8080", path: browser, status: http.StatusBadRequest},
+		{name: "go tool", host: "kkn.fi", path: goTool, status: http.StatusOK, body: tag},
+		{name: "go tool with port", host: "kkn.fi:8080", path: goTool, status: http.StatusOK, body: tag},
+		{name: "go tool without host", path: goTool, status: http.StatusBadRequest},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, test.path, nil)
+			req.Host = test.host
+			srv.ServeHTTP(rec, req)
+			if rec.Code != test.status {
+				t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+			}
+			if location := rec.Header().Get("Location"); location != test.location {
+				t.Errorf("expected location %q, but got %q", test.location, location)
+			}
+			if body := rec.Body.String(); test.body != "" && body != test.body {
+				t.Errorf("expected body %q, but got %q", test.body, body)
+			}
+		})
+	}
+}
+
+func TestDomainOptionWithoutHost(t *testing.T) {
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.Domain("kkn.fi"),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/project", nil)
+	req.Host = ""
+	srv.ServeHTTP(rec, req)
+	const want = "https://pkg.go.dev/kkn.fi/project"
+	if location := rec.Header().Get("Location"); location != want {
+		t.Errorf("expected location %q, but got %q", want, location)
+	}
+}
+
 // unreadBody is a request body that must not be read.
 type unreadBody struct{ t *testing.T }
 
