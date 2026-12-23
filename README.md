@@ -167,7 +167,12 @@ Run `staticcheck`:
 ```bash
 make staticcheck
 ```
-Its version is in [`tools/go.mod`](tools/go.mod), which Dependabot updates.
+Search for known vulnerabilities with `govulncheck`:
+```bash
+make vulncheck
+```
+The versions of both tools are in [`tools/go.mod`](tools/go.mod), which
+Dependabot updates.
 
 Run each fuzz test for 30 seconds, or for another time with `FUZZTIME=5m`:
 ```bash

@@ -24,6 +24,10 @@ fmt:
 staticcheck:
 	go tool -modfile=tools/go.mod staticcheck ./...
 
+.PHONY: vulncheck
+vulncheck:
+	go tool -modfile=tools/go.mod govulncheck ./...
+
 # go test fuzzes one target at a time.
 FUZZTIME = 30s
 
