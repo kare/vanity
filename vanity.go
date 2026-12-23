@@ -63,6 +63,10 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.URL.Path != "" && !strings.HasPrefix(r.URL.Path, "/") {
+		r = withLeadingSlash(r)
+	}
+
 	if h.static != nil && h.static.contains(r.URL.Path) {
 		if r.URL.Path == h.static.uRLPath && !strings.HasSuffix(r.URL.Path, "/") {
 			// Relative links in the index page resolve to the static files
@@ -146,6 +150,19 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	url := h.browserURL(domain, r.URL.EscapedPath(), repo)
 	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
+}
+
+// withLeadingSlash returns a copy of r with a slash before the path, which
+// http.StripPrefix removes if its prefix ends with a slash.
+func withLeadingSlash(r *http.Request) *http.Request {
+	r2 := r.WithContext(r.Context())
+	u := *r.URL
+	u.Path = "/" + u.Path
+	if u.RawPath != "" {
+		u.RawPath = "/" + u.RawPath
+	}
+	r2.URL = &u
+	return r2
 }
 
 // requestDomain returns the domain in the Host header host. It is empty if an

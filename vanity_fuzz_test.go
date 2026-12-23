@@ -81,7 +81,8 @@ func FuzzServeHTTP(f *testing.F) {
 	f.Add("http://%C3%A4%FF/vanity", "kkn.fi", false, false)
 	f.Fuzz(func(t *testing.T, target, host string, setDomain, gitHub bool) {
 		r, ok := readRequest(target, host)
-		if !ok {
+		// A path without a leading slash is possible only as "*".
+		if !ok || r.URL.Path != "" && !strings.HasPrefix(r.URL.Path, "/") {
 			t.Skip()
 		}
 		opts := []vanity.Option{vanity.VCSURL("https://vcs.example/kare")}

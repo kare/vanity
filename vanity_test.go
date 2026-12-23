@@ -869,6 +869,53 @@ func TestDomainWithPath(t *testing.T) {
 	}
 }
 
+func TestStripPrefix(t *testing.T) {
+	h, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.Domain("example.com/go"),
+		vanity.StaticDir("testdata", "/static"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		path     string
+		status   int
+		location string
+		body     string
+	}{
+		{path: "/go/", status: http.StatusOK, body: "<p>homepage</p>"},
+		{path: "/go/foo/bar", status: http.StatusTemporaryRedirect, location: "https://pkg.go.dev/example.com/go/foo/bar"},
+		{path: "/go/foo/a%2Fb", status: http.StatusTemporaryRedirect, location: "https://pkg.go.dev/example.com/go/foo/a%2Fb"},
+		{path: "/go/foo/bar?go-get=1", status: http.StatusOK, body: `content="example.com/go/foo git https://github.com/kare/foo"`},
+		{path: "/go/cmd/x?go-get=1", status: http.StatusOK, body: `content="example.com/go/cmd/x git https://github.com/kare/x"`},
+		{path: "/go/robots.txt", status: http.StatusOK, body: vanity.DefaultRobotsTxt},
+		{path: "/go/static", status: http.StatusMovedPermanently, location: "static/"},
+		{path: "/go/static/", status: http.StatusOK, body: "<p>homepage</p>"},
+	}
+	for _, prefix := range []string{"/go", "/go/"} {
+		mux := http.NewServeMux()
+		mux.Handle("/go/", http.StripPrefix(prefix, h))
+		for _, test := range tests {
+			t.Run(prefix+" "+test.path, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodGet, "https://example.com"+test.path, nil)
+				mux.ServeHTTP(rec, req)
+				if rec.Code != test.status {
+					t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+				}
+				if location := rec.Header().Get("Location"); location != test.location {
+					t.Errorf("expected location %q, but got %q", test.location, location)
+				}
+				if body := rec.Body.String(); !strings.Contains(body, test.body) {
+					t.Errorf("expected body to contain %q, but got %q", test.body, body)
+				}
+			})
+		}
+	}
+}
+
 func TestOptionErrorsNameValidValues(t *testing.T) {
 	tests := []struct {
 		name string
