@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"io/fs"
 	"log"
 	"net/http"
 	"net/url"
@@ -144,6 +145,38 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	url := h.browserURL(domain, r.URL.EscapedPath(), repo)
 	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
+}
+
+// noListing is a file system for http.FileServer that hides the directories
+// without an index page. The file server would list their files.
+type noListing struct {
+	http.FileSystem
+}
+
+func (n noListing) Open(name string) (http.File, error) {
+	f, err := n.FileSystem.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	info, err := f.Stat()
+	if err == nil && info.IsDir() && !n.hasIndexPage(name) {
+		err = fs.ErrNotExist
+	}
+	if err != nil {
+		_ = f.Close()
+		return nil, err
+	}
+	return f, nil
+}
+
+func (n noListing) hasIndexPage(dir string) bool {
+	f, err := n.FileSystem.Open(path.Join(dir, "index.html"))
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	return err == nil && !info.IsDir()
 }
 
 // contains reports whether the request path is the static URL path or below it.
@@ -411,8 +444,7 @@ func StaticDir(path, URLPath string) Option {
 		if info.Mode().Perm()&readAndSearch != readAndSearch {
 			return ErrNotReadable
 		}
-		dir := http.Dir(path)
-		server := http.FileServer(dir)
+		server := http.FileServer(noListing{http.Dir(path)})
 		v.static = &staticDir{
 			path:    path,
 			uRLPath: URLPath,

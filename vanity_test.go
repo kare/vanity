@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -1524,6 +1525,63 @@ func TestStaticDirPathBoundary(t *testing.T) {
 			srv.ServeHTTP(rec, req)
 			if rec.Code != test.status {
 				t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+			}
+		})
+	}
+}
+
+func TestStaticDirDoesNotListDirectories(t *testing.T) {
+	dir := t.TempDir()
+	for _, d := range []string{"empty", "files", "page", "odd/index.html"} {
+		if err := os.MkdirAll(filepath.Join(dir, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range []string{"secret.txt", "files/secret.txt", "page/index.html", "odd/index.html/secret.txt"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte("content of "+f), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.StaticDir(dir, "/static/"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name   string
+		path   string
+		status int
+		body   string
+	}{
+		{name: "root", path: "/static/", status: http.StatusNotFound},
+		{name: "directory", path: "/static/files/", status: http.StatusNotFound},
+		{name: "directory without slash", path: "/static/files", status: http.StatusNotFound},
+		{name: "empty directory", path: "/static/empty/", status: http.StatusNotFound},
+		{name: "index.html is a directory", path: "/static/odd/", status: http.StatusNotFound},
+		{name: "file", path: "/static/files/secret.txt", status: http.StatusOK, body: "content of files/secret.txt"},
+		{name: "index page", path: "/static/page/", status: http.StatusOK, body: "content of page/index.html"},
+		{name: "index page without slash", path: "/static/page", status: http.StatusMovedPermanently},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			rec := httptest.NewRecorder()
+			srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, addr+test.path, nil))
+			if rec.Code != test.status {
+				t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+			}
+			body := rec.Body.String()
+			if test.body != "" && body != test.body {
+				t.Errorf("expected body %q, but got %q", test.body, body)
+			}
+			if test.body == "" && strings.Contains(body, "secret.txt") {
+				t.Errorf("expected no file names, but got %q", body)
 			}
 		})
 	}
