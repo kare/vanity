@@ -1,12 +1,15 @@
 .DEFAULT_GOAL := build
 
+# Hidden directories are left out: .claude/worktrees has other checkouts.
+GO_FILES = $(shell find . -path './.?*' -prune -o -name '*.go' -print)
+
 .PHONY: build
 build:
 	go build ./...
 
 .PHONY: test
 test: staticcheck
-	@files=$$(gofmt -s -l *.go) || exit 1; \
+	@files=$$(gofmt -s -l $(GO_FILES)) || exit 1; \
 	test -z "$$files" || { echo "not formatted, run make fmt:" $$files >&2; exit 1; }
 	go mod tidy -diff
 	go -C tools mod tidy -diff
@@ -15,7 +18,7 @@ test: staticcheck
 
 .PHONY: fmt
 fmt:
-	gofmt -w -s *.go
+	gofmt -w -s $(GO_FILES)
 
 .PHONY: staticcheck
 staticcheck:
