@@ -56,7 +56,7 @@ panicked for `nil`.
 | | upper case letters in the host | lower case letters |
 | | an internationalized name | the name in Punycode |
 | | names that the `go` tool refuses, such as `example.com/con` or `example.com/go~1` | another path |
-| `ModuleServerURL` | not an absolute `http` or `https` URL with a host | such as `https://pkg.go.dev/`; leave it out for the default |
+| `ModuleServerURL` | not an absolute `http` or `https` URL with a host | such as `https://docs.example.com/`; leave it out or empty for the default `https://pkg.go.dev/` |
 | | a query or a fragment | the URL without it |
 | | white space | `%20` for a space that belongs to the URL |
 | `StaticDir` | a URL path without a leading slash, or the root `/` | such as `/static/` |
