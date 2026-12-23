@@ -110,8 +110,8 @@ if git ls-remote --exit-code --tags "$REMOTE" "refs/tags/${tag}" >/dev/null; the
 	die "tag '$tag' exists in '$REMOTE'"
 fi
 
-if ! git fetch --quiet "$REMOTE" "$BRANCH"; then
-	die "could not fetch '$BRANCH' from '$REMOTE'"
+if ! git fetch --quiet --tags "$REMOTE" "$BRANCH"; then
+	die "could not fetch '$BRANCH' and the tags from '$REMOTE'"
 fi
 local_head=$(git rev-parse HEAD)
 remote_head=$(git rev-parse FETCH_HEAD)
@@ -128,11 +128,23 @@ if test "$build" != "success"; then
 	die "the check 'Build' of ${local_head:0:7} is '$build', not 'success'"
 fi
 
+# GitHub compares the release notes with the previous release, which can be a
+# pre-release. The notes of a final version must cover everything since the
+# last final version.
+previous=""
+if ! $prerelease; then
+	final="v${version%%+*}"
+	previous=$({ git tag --list --merged HEAD; echo "$final"; } |
+		grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -u -V |
+		awk -v final="$final" '$0 == final { print last } { last = $0 }')
+fi
+
 if $dryrun; then
-	echo "$NAME: dry run: would tag ${local_head:0:7} as '$tag', push it to '$REMOTE' and create a GitHub release (pre-release: $prerelease) with these notes:" 1>&2
+	echo "$NAME: dry run: would tag ${local_head:0:7} as '$tag', push it to '$REMOTE' and create a GitHub release (pre-release: $prerelease) with these notes since '${previous:-the previous release}':" 1>&2
 	# Release notes are generated from pull request labels (.github/release.yml).
 	gh api --method POST "repos/{owner}/{repo}/releases/generate-notes" \
-		-f tag_name="$tag" -f target_commitish="$local_head" --jq .body
+		-f tag_name="$tag" -f target_commitish="$local_head" \
+		${previous:+-f previous_tag_name="$previous"} --jq .body
 	exit 0
 fi
 
@@ -141,8 +153,9 @@ git push "$REMOTE" "refs/tags/${tag}"
 
 # Release notes are generated from pull request labels (.github/release.yml).
 # Creating the release starts the "Release created" workflow.
-if ! gh release create "$tag" --verify-tag --title "$tag" --generate-notes --prerelease="$prerelease"; then
+if ! gh release create "$tag" --verify-tag --title "$tag" --generate-notes \
+	${previous:+--notes-start-tag="$previous"} --prerelease="$prerelease"; then
 	echo "$NAME: error: tag '$tag' was pushed, but the GitHub release was not created" 1>&2
-	echo "$NAME: hint: run 'gh release create $tag --verify-tag --title $tag --generate-notes --prerelease=$prerelease'" 1>&2
+	echo "$NAME: hint: run 'gh release create $tag --verify-tag --title $tag --generate-notes ${previous:+--notes-start-tag=$previous }--prerelease=$prerelease'" 1>&2
 	exit 1
 fi
