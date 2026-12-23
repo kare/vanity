@@ -990,10 +990,14 @@ func TestStaticDirRedirectsToSlash(t *testing.T) {
 		path     string
 		location string
 	}{
-		{name: "directory", urlPath: "/static", path: "/static", location: "/static/"},
-		{name: "query", urlPath: "/static", path: "/static?v=1", location: "/static/?v=1"},
-		{name: "two components", urlPath: "/a/b", path: "/a/b", location: "/a/b/"},
-		{name: "escaped", urlPath: "/a b?", path: "/a%20b%3F", location: "/a%20b%3F/"},
+		// The location is relative, so that it also works behind a proxy that
+		// strips a path prefix.
+		{name: "directory", urlPath: "/static", path: "/static", location: "static/"},
+		{name: "query", urlPath: "/static", path: "/static?v=1", location: "static/?v=1"},
+		{name: "two components", urlPath: "/a/b", path: "/a/b", location: "b/"},
+		{name: "escaped", urlPath: "/a b?", path: "/a%20b%3F", location: "a%20b%3F/"},
+		{name: "not a host", urlPath: "//example.com", path: "//example.com", location: "example.com/"},
+		{name: "not a scheme", urlPath: "/a:b", path: "/a:b", location: "./a:b/"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
