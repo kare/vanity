@@ -956,6 +956,10 @@ func TestStaticDirPathBoundary(t *testing.T) {
 		{name: "slash, directory", urlPath: "/static/", path: "/static/", status: http.StatusOK},
 		{name: "slash, missing file", urlPath: "/static/", path: "/static/missing", status: http.StatusNotFound},
 		{name: "slash, package", urlPath: "/static/", path: "/staticcheck", status: http.StatusTemporaryRedirect},
+		{name: "slash, bare path", urlPath: "/static/", path: "/static", status: http.StatusTemporaryRedirect},
+		{name: "prefixed file name", urlPath: "/static", path: "/staticindex.html", status: http.StatusTemporaryRedirect},
+		{name: "missing file, go tool", urlPath: "/static", path: "/static/x?go-get=1", status: http.StatusNotFound},
+		{name: "two components, package", urlPath: "/a/b", path: "/a/bc", status: http.StatusTemporaryRedirect},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
