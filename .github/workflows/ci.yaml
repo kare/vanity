@@ -15,17 +15,28 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   build:
-    # The "Protect main" ruleset requires this check by name: "Build".
-    name: Build
+    # The "Protect main" ruleset requires the go.mod row's check by name:
+    # "Build". The other rows are named "Build Go stable" and so on.
+    name: ${{ matrix.go-version && format('Build Go {0}', matrix.go-version) || 'Build' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # go.mod's minimum Go version runs every check.
+          - go-version-file: go.mod
+          # The Go releases that still get security fixes build and test.
+          - go-version: oldstable
+          - go-version: stable
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: go.mod
+          go-version: ${{ matrix.go-version }}
+          go-version-file: ${{ matrix.go-version-file }}
           check-latest: true
           cache: false
       - name: Go build
@@ -42,23 +53,27 @@ jobs:
             done
           done
       - name: Run unit tests
+        if: matrix.go-version-file == 'go.mod'
         run: |
           coverage_file=$(mktemp -t unit-test-coverage-XXXXXXXXXX)
           go test -short -coverprofile $coverage_file ./...
           go tool cover -func $coverage_file
           go tool cover -html $coverage_file -o "$RUNNER_TEMP/unit-test-coverage.html"
       - name: Upload unit test coverage report
+        if: matrix.go-version-file == 'go.mod'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: unit-test-coverage
           path: ${{ runner.temp }}/unit-test-coverage.html
       - name: Run integration tests
+        if: matrix.go-version-file == 'go.mod'
         run: |
           coverage_file=$(mktemp -t integration-test-coverage-XXXXXXXXXX)
           go test -coverprofile $coverage_file ./...
           go tool cover -func $coverage_file
           go tool cover -html $coverage_file -o "$RUNNER_TEMP/integration-test-coverage.html"
       - name: Upload integration test coverage report
+        if: matrix.go-version-file == 'go.mod'
         uses: actions/upload-artifact@v7.0.2
         with:
           name: integration-test-coverage
@@ -68,6 +83,7 @@ jobs:
       - name: Run vet
         run: go vet ./...
       - name: Run staticcheck
+        if: matrix.go-version-file == 'go.mod'
         uses: dominikh/staticcheck-action@v1.4.1
         with:
           # The newest staticcheck that builds with go.mod's Go 1.24;
@@ -75,10 +91,13 @@ jobs:
           version: 2025.1.1
           install-go: false
       - name: Check source is go fmt simplified
+        if: matrix.go-version-file == 'go.mod'
         run: diff -u <(gofmt -s -d ./) <(echo -n)
       - name: Check running go mod tidy doesn't generate changes
+        if: matrix.go-version-file == 'go.mod'
         run: go mod tidy -diff
       - name: Check running go generate doesn't generate changes
+        if: matrix.go-version-file == 'go.mod'
         run: |
           go generate ./...
           # Coverage reports are written to $RUNNER_TEMP, so any change in
