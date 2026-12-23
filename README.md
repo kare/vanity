@@ -33,7 +33,8 @@ repository, and redirects browsers to the package documentation.
 	- The first path component names the repository: `kkn.fi/project/sub/package`
 	  maps to `github.com/kare/project`.
 	- Packages under `/cmd/` map to the repository named after the `/cmd/`
-	  prefix: `kkn.fi/cmd/tcpproxy` maps to `github.com/kare/tcpproxy`.
+	  prefix: `kkn.fi/cmd/tcpproxy` maps to `github.com/kare/tcpproxy`. The path
+	  `/cmd` alone maps to a repository named `cmd`.
 	- A path that names no repository, such as `/cmd/`, or has dot segments, such
 	  as `/x/%2e%2e/y`, gets `404 Not Found`.
 - Serves only `GET` and `HEAD` requests; other methods get
@@ -57,6 +58,23 @@ With this configuration `go get kkn.fi/project/sub/package` fetches
 `https://kkn.fi/project/sub/package` is redirected to
 `https://pkg.go.dev/kkn.fi/project/sub/package`.
 
+The `go` tool fetches import paths over HTTPS, unless the user has allowed plain
+HTTP with `GOINSECURE`. Serve the handler over HTTPS or behind a proxy that does.
+
+### Mount under a path
+To serve import paths such as `example.com/go/project`, set the domain with the
+path and remove the path from the requests:
+```go
+srv, err := vanity.NewHandlerWithOptions(
+	vanity.VCSURL("https://github.com/kare"),
+	vanity.Domain("example.com/go"),
+)
+if err != nil {
+	log.Fatal(err)
+}
+http.Handle("/go/", http.StripPrefix("/go", srv))
+```
+
 ### Set the domain in production
 Always set [`Domain`](https://pkg.go.dev/kkn.fi/vanity/v2#Domain) in production.
 Without it the domain comes from the request's `Host` header, so a client can
@@ -75,7 +93,10 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity/v2#NewHandl
   such as `https://github.com/kare` or `ssh://git@github.com/kare`, without a
   fragment and white space. The `go` tool does not support `file` URLs.
 - [`VCS`](https://pkg.go.dev/kkn.fi/vanity/v2#VCS) sets the version control system:
-  `git`, `hg`, `svn`, `fossil` or `mod`. Defaults to `git`. With `mod`,
+  `git`, `hg`, `svn`, `fossil` or `mod`. Defaults to `git`. By default the `go` tool fetches public
+  modules directly only from `git` and `hg` repositories; see
+  [`GOVCS`](https://pkg.go.dev/cmd/go#hdr-Controlling_version_control_with_GOVCS).
+  With `mod`,
   `VCSURL` is the address of a
   [Go module proxy](https://go.dev/ref/mod#serving-from-proxy), and the
   repository name is not appended to it. The address must be an `http` or `https`

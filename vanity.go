@@ -1,3 +1,15 @@
+// Package vanity is an HTTP handler for Go vanity import paths. It answers the go
+// tool with a go-import meta tag that points to the source code repository, and
+// redirects browsers to the package documentation.
+//
+// The first component of the request path names the repository, so with the VCS
+// URL https://github.com/kare the import path kkn.fi/project/sub/package maps to
+// https://github.com/kare/project. Below /cmd/ it is the second component:
+// kkn.fi/cmd/tcpproxy maps to https://github.com/kare/tcpproxy. The path /cmd
+// alone maps to a repository named cmd.
+//
+// The go tool fetches import paths over HTTPS, unless the user has allowed plain
+// HTTP with GOINSECURE. Serve the handler over HTTPS or behind a proxy that does.
 package vanity
 
 import (
@@ -298,13 +310,9 @@ func stripSuffixSlash(s string) string {
 	return s
 }
 
-// Handler is an HTTP middleware that redirects browsers to Go module server
-// (pkg.go.dev or similar) or Go cmd line tool to VCS repository. Handler can
-// be configured by providing options. VCS repository is git by default. VCS
-// can be set with VCS(). Configurable Logger defaults to os.Stderr. Logger can
-// be configured with SetLogger(). Module server URL is https://pkg.go.dev/ and
-// it can be configured via ModuleServerURL() func.  VCSURL() func must be used
-// to set VCS repository URL (such as https://github.com/kare/); without it
+// NewHandlerWithOptions returns an HTTP handler that answers the go tool with a
+// go-import meta tag and redirects browsers to a Go module server or to the
+// package's repository. The option VCSURL is required. If an option is invalid,
 // NewHandlerWithOptions returns an error.
 func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	v := &handler{
