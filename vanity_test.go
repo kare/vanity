@@ -941,6 +941,46 @@ func TestStaticDir(t *testing.T) {
 	}
 }
 
+func TestAllowHeader(t *testing.T) {
+	tests := []struct {
+		method string
+		path   string
+		status int
+		want   string
+	}{
+		{method: http.MethodPost, path: "/", status: http.StatusMethodNotAllowed, want: "GET"},
+		{method: http.MethodPost, path: "/gist", status: http.StatusMethodNotAllowed, want: "GET"},
+		{method: http.MethodHead, path: "/gist", status: http.StatusMethodNotAllowed, want: "GET"},
+		{method: http.MethodOptions, path: "/gist?go-get=1", status: http.StatusMethodNotAllowed, want: "GET"},
+		{method: http.MethodPost, path: "/robots.txt", status: http.StatusMethodNotAllowed, want: "GET"},
+		{method: http.MethodDelete, path: "/static/a.css", status: http.StatusMethodNotAllowed, want: "GET"},
+		{method: http.MethodGet, path: "/gist", status: http.StatusTemporaryRedirect, want: ""},
+	}
+	for _, test := range tests {
+		t.Run(test.method+" "+test.path, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.StaticDir("testdata", "/static/"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(test.method, addr+test.path, nil)
+			srv.ServeHTTP(rec, req)
+			if rec.Code != test.status {
+				t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+			}
+			if got := rec.Header().Get("Allow"); got != test.want {
+				t.Errorf("expected Allow header %q, but got %q", test.want, got)
+			}
+		})
+	}
+}
+
 func TestModuleProxy(t *testing.T) {
 	tests := []struct {
 		name   string
