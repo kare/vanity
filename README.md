@@ -112,6 +112,7 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity/v2#NewHandl
 
 ## Installation
 Requires Go 1.26 or later.
+
 ```bash
 go get kkn.fi/vanity/v2
 ```
