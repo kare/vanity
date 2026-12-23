@@ -1326,6 +1326,7 @@ func TestHeadMatchesGet(t *testing.T) {
 		{path: "/static", status: http.StatusMovedPermanently},
 		{path: "/static/", status: http.StatusOK},
 		{path: "/static/missing", status: http.StatusNotFound},
+		{path: "/cmd/?go-get=1", status: http.StatusNotFound},
 	}
 	for _, test := range tests {
 		t.Run(test.path, func(t *testing.T) {
@@ -1348,6 +1349,42 @@ func TestHeadMatchesGet(t *testing.T) {
 				t.Errorf("expected %s %q as for GET, but got %q", length, g, h)
 			}
 		})
+	}
+}
+
+func TestHeadWithoutHost(t *testing.T) {
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodHead, "/foo", nil)
+	req.Host = ""
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Errorf("expected response status %v, but got %v", http.StatusBadRequest, rec.Code)
+	}
+}
+
+func TestIndexPageHandlerGetsHead(t *testing.T) {
+	var method string
+	index := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		method = r.Method
+	})
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.IndexPageHandler(index),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodHead, addr+"/", nil))
+	if method != http.MethodHead {
+		t.Errorf("expected the index page handler to get %v, but got %q", http.MethodHead, method)
 	}
 }
 
