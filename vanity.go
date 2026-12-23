@@ -422,7 +422,8 @@ func StaticDir(path, URLPath string) Option {
 	}
 }
 
-// IndexPageHandler sets a handler for index.html page.
+// IndexPageHandler sets a handler for index.html page. It gets GET and HEAD
+// requests.
 func IndexPageHandler(index http.Handler) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
