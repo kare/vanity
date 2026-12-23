@@ -6,7 +6,6 @@ SHELL := /bin/bash
 name := kkn.fi/vanity/v2
 
 GOIMPORTS := $(GOPATH)/bin/goimports
-STATICCHECK := $(GOPATH)/bin/staticcheck
 
 .PHONY: build
 build:
@@ -26,9 +25,6 @@ test-integration:
 $(GOIMPORTS):
 	go install golang.org/x/tools/cmd/goimports@latest
 
-$(STATICCHECK):
-	go install honnef.co/go/tools/cmd/staticcheck@latest
-
 .PHONY: fmt
 fmt:
 	gofmt -w -s .
@@ -38,8 +34,8 @@ goimports: fmt $(GOIMPORTS)
 	$(GOIMPORTS) -w .
 
 .PHONY: staticcheck
-staticcheck: $(STATICCHECK)
-	$(STATICCHECK) ./...
+staticcheck:
+	go tool -modfile=tools/go.mod staticcheck ./...
 
 .PHONY: cover
 cover:
