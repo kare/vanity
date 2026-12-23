@@ -111,6 +111,11 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		vcsroot := h.vcsURL + url.PathEscape(repo)
+		if h.vcs == "mod" {
+			// The URL of a module proxy is the same for all modules: the go
+			// tool appends the module path to it.
+			vcsroot = stripSuffixSlash(h.vcsURL)
+		}
 		// The import prefix must name the repository root, not the requested
 		// subpackage: go get verifies it by fetching the root's meta tag. It
 		// is not a URL but is compared with the import path, so it is not
@@ -224,7 +229,8 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	return v, nil
 }
 
-// VCS sets the version control type.
+// VCS sets the version control type, such as git or hg. The type mod means that
+// the URL set with VCSURL is the address of a Go module proxy.
 func VCS(vcs string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
@@ -241,7 +247,8 @@ func addSuffixSlash(s string) string {
 }
 
 // VCSURL sets the VCS repository url address. It is required and must not be
-// empty.
+// empty. The repository name is appended to it, unless the version control type
+// is mod.
 func VCSURL(vcsURL string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)

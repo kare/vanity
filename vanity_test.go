@@ -941,6 +941,65 @@ func TestStaticDir(t *testing.T) {
 	}
 }
 
+func TestModuleProxy(t *testing.T) {
+	tests := []struct {
+		name   string
+		vcsURL string
+		path   string
+		want   string
+	}{
+		{name: "root", vcsURL: "https://proxy.example.com", path: "/foo", want: "kkn.fi/foo mod https://proxy.example.com"},
+		{name: "trailing slash", vcsURL: "https://proxy.example.com/", path: "/foo", want: "kkn.fi/foo mod https://proxy.example.com"},
+		{name: "proxy path", vcsURL: "https://example.com/proxy", path: "/foo", want: "kkn.fi/foo mod https://example.com/proxy"},
+		{name: "subpackage", vcsURL: "https://proxy.example.com", path: "/foo/bar", want: "kkn.fi/foo mod https://proxy.example.com"},
+		{name: "cmd", vcsURL: "https://proxy.example.com", path: "/cmd/foo", want: "kkn.fi/cmd/foo mod https://proxy.example.com"},
+		{name: "major version", vcsURL: "https://proxy.example.com", path: "/foo/v2", want: "kkn.fi/foo mod https://proxy.example.com"},
+		{name: "cmd, major version", vcsURL: "https://proxy.example.com", path: "/cmd/foo/v2", want: "kkn.fi/cmd/foo mod https://proxy.example.com"},
+		{name: "escaped proxy path", vcsURL: "https://example.com/a%2Fb", path: "/foo", want: "kkn.fi/foo mod https://example.com/a%2Fb"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCS("mod"),
+				vanity.VCSURL(test.vcsURL),
+				vanity.Domain("kkn.fi"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, addr+test.path+"?go-get=1", nil)
+			srv.ServeHTTP(rec, req)
+			want := `<meta name="go-import" content="` + test.want + `">`
+			if got := rec.Body.String(); got != want {
+				t.Errorf("expected meta tag %q, but got %q", want, got)
+			}
+		})
+	}
+}
+
+func TestMercurial(t *testing.T) {
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCS("hg"),
+		vanity.VCSURL("https://hg.example.com/kare"),
+		vanity.Domain("kkn.fi"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, addr+"/foo/bar?go-get=1", nil)
+	srv.ServeHTTP(rec, req)
+	want := `<meta name="go-import" content="kkn.fi/foo hg https://hg.example.com/kare/foo">`
+	if got := rec.Body.String(); got != want {
+		t.Errorf("expected meta tag %q, but got %q", want, got)
+	}
+}
+
 func TestStaticDirPathBoundary(t *testing.T) {
 	tests := []struct {
 		name    string
