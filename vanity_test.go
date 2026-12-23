@@ -56,6 +56,7 @@ func TestHTTPMethodsSupport(t *testing.T) {
 			req := httptest.NewRequest(test.method, addr+"/gist?go-get=1", nil)
 			rec := httptest.NewRecorder()
 			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
 				vanity.Log(log.New(io.Discard, "", 0)),
 			)
 			if err != nil {
@@ -244,6 +245,7 @@ func TestIndexPageDoesNotFallThrough(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodGet, "https://kkn.fi/", nil)
 	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
 		vanity.StaticDir("testdata", "/.static/"),
 		vanity.ModuleServerURL("https://github.com/kare"),
 		vanity.Log(log.New(io.Discard, "", 0)),
@@ -352,6 +354,7 @@ func TestBrowserGoDoc(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, addr+test.path, nil)
 			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
 				vanity.ModuleServerURL(test.moduleServer),
 				vanity.Log(log.New(io.Discard, "", 0)),
 			)
@@ -409,6 +412,7 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 			t.Parallel()
 
 			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
 				vanity.ModuleServerURL(test.moduleServer),
 				vanity.Log(log.New(io.Discard, "", 0)),
 			)
@@ -424,6 +428,25 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 			}
 			if location := res.Header.Get("Location"); location != test.location {
 				t.Errorf("expected location %q, but got %q", test.location, location)
+			}
+		})
+	}
+}
+
+func TestVCSURLRequired(t *testing.T) {
+	tests := []struct {
+		name string
+		opts []vanity.Option
+	}{
+		{name: "not set"},
+		{name: "empty", opts: []vanity.Option{vanity.VCSURL("")}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			if _, err := vanity.NewHandlerWithOptions(test.opts...); err == nil {
+				t.Error("expected an error without a VCS URL")
 			}
 		})
 	}
@@ -740,6 +763,7 @@ func TestStaticDir(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, test.url, nil)
 			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
 				vanity.StaticDir("testdata", "dir"),
 				vanity.Log(log.New(io.Discard, "", 0)),
 			)
@@ -791,6 +815,7 @@ func TestRobotsTxt(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, "https://kkn.fi/robots.txt", nil)
 			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
 				vanity.RobotsTxt(test.value),
 			)
 			if err != nil {
@@ -815,7 +840,7 @@ func TestRobotsTxt(t *testing.T) {
 }
 
 func TestRobotsTxtDefaultWithoutOption(t *testing.T) {
-	srv, err := vanity.NewHandlerWithOptions()
+	srv, err := vanity.NewHandlerWithOptions(vanity.VCSURL("https://github.com/kare"))
 	if err != nil {
 		t.Fatal(err)
 	}

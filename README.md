@@ -66,7 +66,8 @@ could be served to other clients.
 ## Options
 The handler is configured with [`Option`](https://pkg.go.dev/kkn.fi/vanity#Option)s
 passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity#NewHandlerWithOptions):
-- [`VCSURL`](https://pkg.go.dev/kkn.fi/vanity#VCSURL) sets the VCS URL. Required.
+- [`VCSURL`](https://pkg.go.dev/kkn.fi/vanity#VCSURL) sets the VCS URL. Required:
+  without it `NewHandlerWithOptions` returns an error.
 - [`VCS`](https://pkg.go.dev/kkn.fi/vanity#VCS) sets the version control system.
   Defaults to `git`.
 - [`Domain`](https://pkg.go.dev/kkn.fi/vanity#Domain) sets the domain. Defaults to
