@@ -66,6 +66,8 @@ func FuzzServeHTTP(f *testing.F) {
 	f.Add("/a%23b/c%20d?go-get=1", "kkn.fi", false, false)
 	f.Add("/a%3Fb", "kkn.fi", false, true)
 	f.Add("//example.com/%2e%2e", "", false, true)
+	f.Add("/../vanity?go-get=1", "kkn.fi", false, false)
+	f.Add("/vanity?go-get=1", "", false, true)
 	f.Add(`http://a"b<c>/vanity?go-get=1`, "kkn.fi", false, false)
 	f.Add("http://%C3%A4%FF/vanity", "kkn.fi", false, false)
 	f.Fuzz(func(t *testing.T, target, host string, setDomain, gitHub bool) {
@@ -96,6 +98,26 @@ func FuzzServeHTTP(f *testing.F) {
 		}
 		repo, _, _ := strings.Cut(strings.TrimLeft(path, "/"), "/")
 
+		goTool := r.URL.Query().Get("go-get") == "1"
+		var wantCode int
+		switch {
+		case r.URL.Path == "/robots.txt":
+			wantCode = http.StatusOK
+		case r.URL.Path == "/" || r.URL.Path == "":
+			wantCode = http.StatusNotFound
+		case domain == "" && (goTool || !gitHub):
+			wantCode = http.StatusBadRequest
+		case repo == "" || repo == "." || repo == "..":
+			wantCode = http.StatusNotFound
+		case goTool:
+			wantCode = http.StatusOK
+		default:
+			wantCode = http.StatusTemporaryRedirect
+		}
+		if w.Code != wantCode {
+			t.Fatalf("status is %d, want %d", w.Code, wantCode)
+		}
+
 		switch w.Code {
 		case http.StatusOK:
 			if r.URL.Path == "/robots.txt" {
@@ -113,9 +135,6 @@ func FuzzServeHTTP(f *testing.F) {
 			if got := w.Header().Get("Location"); got != want {
 				t.Errorf("redirect to %q, want %q", got, want)
 			}
-		case http.StatusBadRequest, http.StatusNotFound:
-		default:
-			t.Errorf("unexpected status %d", w.Code)
 		}
 	})
 }
