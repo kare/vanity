@@ -166,7 +166,21 @@ func (n noListing) Open(name string) (http.File, error) {
 		_ = f.Close()
 		return nil, err
 	}
+	if info.IsDir() {
+		return unlistableDir{f}, nil
+	}
 	return f, nil
+}
+
+// unlistableDir is a directory whose files cannot be listed. The file server
+// opens the index page again after noListing has found it, and would list the
+// directory if the page was removed in between.
+type unlistableDir struct {
+	http.File
+}
+
+func (unlistableDir) Readdir(int) ([]fs.FileInfo, error) {
+	return nil, fs.ErrPermission
 }
 
 func (n noListing) hasIndexPage(dir string) bool {
