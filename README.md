@@ -108,7 +108,8 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity/v2#NewHandl
   directory. Without either, `/` gets `404 Not Found`.
 - [`RobotsTxt`](https://pkg.go.dev/kkn.fi/vanity/v2#RobotsTxt) sets the contents of
   [`/robots.txt`](https://www.robotstxt.org). Defaults to
-  [`DefaultRobotsTxt`](https://pkg.go.dev/kkn.fi/vanity/v2#DefaultRobotsTxt).
+  [`DefaultRobotsTxt`](https://pkg.go.dev/kkn.fi/vanity/v2#DefaultRobotsTxt), which
+  allows only the front page and static files under `/.static/`.
 
 ## Installation
 Requires Go 1.26 or later.

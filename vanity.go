@@ -473,8 +473,10 @@ func IndexPageHandler(index http.Handler) Option {
 	}
 }
 
-// DefaultRobotsTxt is the default value for /robots.txt file.
-var DefaultRobotsTxt = `user-agent: *
+// DefaultRobotsTxt is the default value for /robots.txt file. It allows only the
+// front page and the files below /.static/: set another value with RobotsTxt if
+// StaticDir uses another URL path.
+const DefaultRobotsTxt = `user-agent: *
 Allow: /$
 Allow: /.static/*$
 Disallow: /`
