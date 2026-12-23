@@ -672,6 +672,45 @@ func TestVCSValidation(t *testing.T) {
 	}
 }
 
+func TestDomainValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		value string
+		valid bool
+	}{
+		{name: "domain", value: "kkn.fi", valid: true},
+		{name: "empty", value: "", valid: true},
+		{name: "localhost", value: "localhost", valid: true},
+		{name: "path", value: "example.com/go", valid: true},
+		{name: "scheme", value: "https://kkn.fi"},
+		{name: "port", value: "kkn.fi:8080"},
+		{name: "trailing slash", value: "kkn.fi/"},
+		{name: "path only", value: "/go"},
+		{name: "user info", value: "kare@kkn.fi"},
+		{name: "query", value: "kkn.fi?x=1"},
+		{name: "fragment", value: "kkn.fi#x"},
+		{name: "blank", value: " "},
+		{name: "trailing space", value: "kkn.fi "},
+		{name: "space in path", value: "kkn.fi/a b"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.Domain(test.value),
+			)
+			if test.valid && err != nil {
+				t.Errorf("expected %q to be valid, but got error: %v", test.value, err)
+			}
+			if !test.valid && err == nil {
+				t.Errorf("expected an error for %q", test.value)
+			}
+		})
+	}
+}
+
 func TestModuleServerURLInvalid(t *testing.T) {
 	tests := []struct {
 		name         string

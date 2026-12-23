@@ -249,6 +249,14 @@ func VCS(vcs string) Option {
 	}
 }
 
+// isImportPrefix reports whether an import path can begin with domain: a host
+// name, optionally followed by a path, such as example.com/go.
+func isImportPrefix(domain string) bool {
+	u, err := url.Parse("https://" + domain)
+	return err == nil && u.Host != "" && u.Host == u.Hostname() && u.User == nil &&
+		!strings.HasSuffix(domain, "/") && !strings.ContainsAny(domain, "?#") && !hasSpace(domain)
+}
+
 func hasSpace(s string) bool {
 	return strings.ContainsFunc(s, unicode.IsSpace)
 }
@@ -291,6 +299,9 @@ func VCSURL(vcsURL string) Option {
 func Domain(domain string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
+		if domain != "" && !isImportPrefix(domain) {
+			return fmt.Errorf("vanity: domain %q is not a host name without a scheme and a port", domain)
+		}
 		v.domain = domain
 		return nil
 	}
