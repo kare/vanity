@@ -941,6 +941,44 @@ func TestStaticDir(t *testing.T) {
 	}
 }
 
+func TestStaticDirPathBoundary(t *testing.T) {
+	tests := []struct {
+		name    string
+		urlPath string
+		path    string
+		status  int
+	}{
+		{name: "directory", urlPath: "/static", path: "/static", status: http.StatusOK},
+		{name: "directory with slash", urlPath: "/static", path: "/static/", status: http.StatusOK},
+		{name: "missing file", urlPath: "/static", path: "/static/missing", status: http.StatusNotFound},
+		{name: "package", urlPath: "/static", path: "/staticcheck", status: http.StatusTemporaryRedirect},
+		{name: "package, go tool", urlPath: "/static", path: "/staticcheck/sub?go-get=1", status: http.StatusOK},
+		{name: "slash, directory", urlPath: "/static/", path: "/static/", status: http.StatusOK},
+		{name: "slash, missing file", urlPath: "/static/", path: "/static/missing", status: http.StatusNotFound},
+		{name: "slash, package", urlPath: "/static/", path: "/staticcheck", status: http.StatusTemporaryRedirect},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.StaticDir("testdata", test.urlPath),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, addr+test.path, nil)
+			srv.ServeHTTP(rec, req)
+			if rec.Code != test.status {
+				t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+			}
+		})
+	}
+}
+
 func TestRobotsTxt(t *testing.T) {
 	tests := []struct {
 		name  string
