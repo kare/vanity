@@ -237,8 +237,8 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	return v, nil
 }
 
-// VCS sets the version control type, such as git or hg. The type mod means that
-// the URL set with VCSURL is the address of a Go module proxy.
+// VCS sets the version control type: git, hg, svn, bzr, fossil or mod. The type
+// mod means that the URL set with VCSURL is the address of a Go module proxy.
 func VCS(vcs string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
@@ -271,9 +271,9 @@ func addSuffixSlash(s string) string {
 	return s + "/"
 }
 
-// VCSURL sets the VCS repository url address. It is required and must not be
-// empty. The repository name is appended to it, unless the version control type
-// is mod.
+// VCSURL sets the VCS repository url address. It is required and must be an
+// absolute URL without white space. The repository name is appended to it,
+// unless the version control type is mod.
 func VCSURL(vcsURL string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
@@ -298,7 +298,9 @@ func VCSURL(vcsURL string) Option {
 
 // Domain sets the hostname of the vanity server. Domain defaults to HTTP request
 // hostname without the port. Without either, requests that need the domain get
-// 400 Bad Request.
+// 400 Bad Request. The domain must not have a scheme, a port or a trailing
+// slash. It can have a path, such as example.com/go, when the handler is mounted
+// under that path with http.StripPrefix.
 func Domain(domain string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
@@ -310,7 +312,7 @@ func Domain(domain string) Option {
 	}
 }
 
-// Log sets the logger used by vanity package's error logger.
+// Log sets the logger used by vanity package's error logger. It must not be nil.
 func Log(l Logger) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
@@ -361,6 +363,7 @@ var ErrNotReadable = errors.New("vanity: static dir path directory is not readab
 // system path of the directory. URLPath is the URL path to serve it under: both
 // "/static" and "/static/" serve the files below /static/, and neither matches
 // /staticcheck. Only "/static" also redirects the path /static to /static/.
+// URLPath must begin with a slash and must not be the root "/".
 func StaticDir(path, URLPath string) Option {
 	return func(h http.Handler) error {
 		v := h.(*handler)
