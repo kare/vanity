@@ -948,7 +948,7 @@ func TestStaticDirPathBoundary(t *testing.T) {
 		path    string
 		status  int
 	}{
-		{name: "directory", urlPath: "/static", path: "/static", status: http.StatusOK},
+		{name: "directory", urlPath: "/static", path: "/static", status: http.StatusMovedPermanently},
 		{name: "directory with slash", urlPath: "/static", path: "/static/", status: http.StatusOK},
 		{name: "missing file", urlPath: "/static", path: "/static/missing", status: http.StatusNotFound},
 		{name: "package", urlPath: "/static", path: "/staticcheck", status: http.StatusTemporaryRedirect},
@@ -978,6 +978,43 @@ func TestStaticDirPathBoundary(t *testing.T) {
 			srv.ServeHTTP(rec, req)
 			if rec.Code != test.status {
 				t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+			}
+		})
+	}
+}
+
+func TestStaticDirRedirectsToSlash(t *testing.T) {
+	tests := []struct {
+		name     string
+		urlPath  string
+		path     string
+		location string
+	}{
+		{name: "directory", urlPath: "/static", path: "/static", location: "/static/"},
+		{name: "query", urlPath: "/static", path: "/static?v=1", location: "/static/?v=1"},
+		{name: "two components", urlPath: "/a/b", path: "/a/b", location: "/a/b/"},
+		{name: "escaped", urlPath: "/a b?", path: "/a%20b%3F", location: "/a%20b%3F/"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.StaticDir("testdata", test.urlPath),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, addr+test.path, nil)
+			srv.ServeHTTP(rec, req)
+			if rec.Code != http.StatusMovedPermanently {
+				t.Errorf("expected response status %v, but got %v", http.StatusMovedPermanently, rec.Code)
+			}
+			if location := rec.Header().Get("Location"); location != test.location {
+				t.Errorf("expected location %q, but got %q", test.location, location)
 			}
 		})
 	}

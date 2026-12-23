@@ -57,6 +57,13 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if h.static != nil && h.static.contains(r.URL.Path) {
+		if r.URL.Path == h.static.uRLPath && !strings.HasSuffix(r.URL.Path, "/") {
+			// Relative links in the index page resolve to the static files
+			// only below a trailing slash.
+			target := url.URL{Path: r.URL.Path + "/", RawQuery: r.URL.RawQuery}
+			http.Redirect(w, r, target.String(), http.StatusMovedPermanently)
+			return
+		}
 		h.static.fs.ServeHTTP(w, r)
 		return
 	}
