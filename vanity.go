@@ -19,6 +19,7 @@ type (
 		vcsURL           string
 		domain           string
 		moduleServerURL  string
+		gitHub           bool // moduleServerURL is GitHub, not a module server
 		static           *staticDir
 		indexPageHandler http.Handler
 		robotsTxt        string
@@ -39,8 +40,6 @@ type (
 const (
 	// mPkgGoDev is the default module server by Google.
 	mPkgGoDev = "https://pkg.go.dev/"
-	// mGitHub is not an actual module server, but a source code repository.
-	mGitHub = "https://github.com/"
 )
 
 // DefaultIndexPageHandler serves given indexFilePath over HTTP via http.ServeFile(w, r, name).
@@ -100,7 +99,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// request body.
 	goTool := r.URL.Query().Get("go-get") == "1"
 	// Redirects to GitHub do not use the domain.
-	if domain == "" && (goTool || !h.redirectsToGitHub()) {
+	if domain == "" && (goTool || !h.gitHub) {
 		status := http.StatusBadRequest
 		http.Error(w, http.StatusText(status), status)
 		return
@@ -183,8 +182,11 @@ func pathComponents(path string) []string {
 	return strings.FieldsFunc(path, f)
 }
 
-func (h *handler) redirectsToGitHub() bool {
-	return strings.HasPrefix(h.moduleServerURL, mGitHub)
+// isGitHub reports whether u is an address of GitHub. Host names are not case
+// sensitive, and GitHub redirects http and www to https://github.com/.
+func isGitHub(u *url.URL) bool {
+	host := strings.ToLower(u.Hostname())
+	return host == "github.com" || host == "www.github.com"
 }
 
 func (h *handler) browserURL(domain, path, repo string) string {
@@ -192,7 +194,7 @@ func (h *handler) browserURL(domain, path, repo string) string {
 	// path = /foo/bar (escaped)
 	// repo = foo (decoded)
 
-	if h.redirectsToGitHub() {
+	if h.gitHub {
 		return stripSuffixSlash(h.moduleServerURL) + "/" + url.PathEscape(repo)
 	}
 	return h.moduleServerURL + domain + path
@@ -284,7 +286,7 @@ func Log(l Logger) Option {
 
 // ModuleServerURL sets Go module server address for browser redirect. Browsers
 // are redirected to the package's import path under the address, or to the
-// package's repository if the address begins with https://github.com/. If
+// package's repository if the host is github.com or www.github.com. If
 // moduleServerURL is empty, the default https://pkg.go.dev/ is used. Otherwise
 // it must be an absolute http or https URL without a query or a fragment.
 func ModuleServerURL(moduleServerURL string) Option {
@@ -292,6 +294,7 @@ func ModuleServerURL(moduleServerURL string) Option {
 		v := h.(*handler)
 		if moduleServerURL == "" {
 			v.moduleServerURL = mPkgGoDev
+			v.gitHub = false
 			return nil
 		}
 		u, err := url.Parse(moduleServerURL)
@@ -307,6 +310,7 @@ func ModuleServerURL(moduleServerURL string) Option {
 			return fmt.Errorf("vanity: module server url %q has a query or a fragment", moduleServerURL)
 		}
 		v.moduleServerURL = addSuffixSlash(moduleServerURL)
+		v.gitHub = isGitHub(u)
 		return nil
 	}
 }

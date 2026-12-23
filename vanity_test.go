@@ -941,6 +941,107 @@ func TestStaticDir(t *testing.T) {
 	}
 }
 
+func TestModuleServerURLGitHubForms(t *testing.T) {
+	tests := []struct {
+		name            string
+		moduleServerURL string
+		want            string
+	}{
+		{name: "https", moduleServerURL: "https://github.com/kare", want: "https://github.com/kare/foo"},
+		{name: "http", moduleServerURL: "http://github.com/kare", want: "http://github.com/kare/foo"},
+		{name: "www", moduleServerURL: "https://www.github.com/kare/", want: "https://www.github.com/kare/foo"},
+		{name: "upper case host", moduleServerURL: "https://GitHub.com/kare/", want: "https://GitHub.com/kare/foo"},
+		{name: "upper case scheme", moduleServerURL: "HTTPS://github.com/kare", want: "HTTPS://github.com/kare/foo"},
+		{name: "port", moduleServerURL: "https://github.com:443/kare", want: "https://github.com:443/kare/foo"},
+		{name: "other subdomain", moduleServerURL: "https://docs.github.com/", want: "https://docs.github.com/kkn.fi/foo/bar"},
+		{name: "longer host", moduleServerURL: "https://github.com.example.com/", want: "https://github.com.example.com/kkn.fi/foo/bar"},
+		{name: "user info", moduleServerURL: "https://github.com@example.com/", want: "https://github.com@example.com/kkn.fi/foo/bar"},
+		{name: "path", moduleServerURL: "https://example.com/github.com/", want: "https://example.com/github.com/kkn.fi/foo/bar"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			srv, err := vanity.NewHandlerWithOptions(
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.ModuleServerURL(test.moduleServerURL),
+				vanity.Domain("kkn.fi"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, addr+"/foo/bar", nil)
+			srv.ServeHTTP(rec, req)
+			if rec.Code != http.StatusTemporaryRedirect {
+				t.Errorf("expected response status %v, but got %v", http.StatusTemporaryRedirect, rec.Code)
+			}
+			if got := rec.Header().Get("Location"); got != test.want {
+				t.Errorf("expected location %q, but got %q", test.want, got)
+			}
+		})
+	}
+}
+
+func TestModuleServerURLLastValueWins(t *testing.T) {
+	tests := []struct {
+		name string
+		urls []string
+		want string
+	}{
+		{name: "GitHub, then default", urls: []string{"https://github.com/kare", ""}, want: "https://pkg.go.dev/kkn.fi/foo/bar"},
+		{name: "GitHub, then other", urls: []string{"https://github.com/kare", "https://docs.example.com"}, want: "https://docs.example.com/kkn.fi/foo/bar"},
+		{name: "other, then GitHub", urls: []string{"https://docs.example.com", "https://github.com/kare"}, want: "https://github.com/kare/foo"},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			opts := []vanity.Option{
+				vanity.VCSURL("https://github.com/kare"),
+				vanity.Domain("kkn.fi"),
+				vanity.Log(log.New(io.Discard, "", 0)),
+			}
+			for _, u := range test.urls {
+				opts = append(opts, vanity.ModuleServerURL(u))
+			}
+			srv, err := vanity.NewHandlerWithOptions(opts...)
+			if err != nil {
+				t.Fatal(err)
+			}
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, addr+"/foo/bar", nil)
+			srv.ServeHTTP(rec, req)
+			if got := rec.Header().Get("Location"); got != test.want {
+				t.Errorf("expected location %q, but got %q", test.want, got)
+			}
+		})
+	}
+}
+
+func TestModuleServerURLGitHubWithoutHost(t *testing.T) {
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.ModuleServerURL("http://www.github.com/kare"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/foo/bar", nil)
+	req.Host = ""
+	srv.ServeHTTP(rec, req)
+	if rec.Code != http.StatusTemporaryRedirect {
+		t.Errorf("expected response status %v, but got %v", http.StatusTemporaryRedirect, rec.Code)
+	}
+	const want = "http://www.github.com/kare/foo"
+	if got := rec.Header().Get("Location"); got != want {
+		t.Errorf("expected location %q, but got %q", want, got)
+	}
+}
+
 func TestAllowHeader(t *testing.T) {
 	tests := []struct {
 		method string
