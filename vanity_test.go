@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -610,6 +611,7 @@ func TestVCSURLValidation(t *testing.T) {
 		{name: "ssh", value: "ssh://git@github.com/kare", valid: true},
 		{name: "git+ssh", value: "git+ssh://git@example.com/kare", valid: true},
 		{name: "port", value: "https://git.example.com:8443/kare", valid: true},
+		{name: "IPv6 host", value: "http://[::1]/kare", valid: true},
 		{name: "escaped space", value: "https://example.com/a%20b", valid: true},
 		{name: "blank", value: " "},
 		{name: "without scheme", value: "github.com/kare"},
@@ -618,6 +620,8 @@ func TestVCSURLValidation(t *testing.T) {
 		{name: "host without scheme", value: "//github.com/kare"},
 		{name: "path only", value: "/"},
 		{name: "scp syntax", value: "git@github.com:kare"},
+		{name: "IPv6 host without brackets", value: "http://::1/kare"},
+		{name: "two ports", value: "https://example.com:80:80/kare"},
 		{name: "fragment", value: "https://github.com/kare#top"},
 		{name: "query", value: "https://example.com/git?p=", valid: true},
 		{name: "space in path", value: "https://example.com/a b"},
@@ -850,6 +854,8 @@ func TestModuleServerURLInvalid(t *testing.T) {
 		{name: "query", moduleServer: "https://docs.example.com/?x=1"},
 		{name: "fragment", moduleServer: "https://docs.example.com/#top"},
 		{name: "unparsable", moduleServer: "https://docs.example.com/%zz"},
+		{name: "IPv6 host without brackets", moduleServer: "http://::1/"},
+		{name: "two ports", moduleServer: "https://docs.example.com:80:80/"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -1629,9 +1635,7 @@ func TestStaticDirHidesDirectoryWithoutIndex(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(test.method, addr+test.path, nil)
-			for name, values := range test.header {
-				req.Header[name] = values
-			}
+			maps.Copy(req.Header, test.header)
 			srv.ServeHTTP(rec, req)
 			if rec.Code != http.StatusNotFound {
 				t.Errorf("expected response status %v, but got %v", http.StatusNotFound, rec.Code)

@@ -35,7 +35,7 @@ type (
 	Option func(http.Handler) error
 	// Logger describes functions available for logging purposes.
 	Logger interface {
-		Printf(format string, v ...interface{})
+		Printf(format string, v ...any)
 	}
 )
 
