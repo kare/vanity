@@ -181,6 +181,8 @@ make fuzz
 A failing input is saved in `testdata/fuzz`. Commit it with the fix, so that
 `make test` runs it from then on.
 
+`make vulncheck` and `make fuzz` also run in CI once a week.
+
 Show test coverage in a browser:
 ```bash
 make cover

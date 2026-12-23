@@ -1,0 +1,50 @@
+---
+name: Weekly
+# Checks that take long, or whose result can change without a commit.
+on:
+  schedule:
+    - cron: "23 4 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fuzz:
+    name: Fuzz
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          # A cache saved here would have the same key as the one of the CI
+          # workflow, but not its content.
+          cache: false
+      - name: Run each fuzz test for 5 minutes
+        run: make fuzz FUZZTIME=5m
+      - name: Save the failing input
+        if: failure()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fuzz-input
+          path: testdata/fuzz
+          if-no-files-found: ignore
+  vulncheck:
+    name: Vulnerabilities
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: go.mod
+          check-latest: true
+          # See the fuzz job.
+          cache: false
+      - name: Search for known vulnerabilities
+        run: make vulncheck
