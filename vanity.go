@@ -253,11 +253,19 @@ func VCS(vcs string) Option {
 }
 
 // isImportPrefix reports whether an import path can begin with domain: a host
-// name, optionally followed by a path, such as example.com/go.
+// name, optionally followed by a path, such as example.com/go. The go tool
+// allows only lower case ASCII letters, digits, dots and hyphens in the host.
 func isImportPrefix(domain string) bool {
-	u, err := url.Parse("https://" + domain)
-	return err == nil && u.Host != "" && u.Host == u.Hostname() && u.User == nil &&
-		!strings.HasSuffix(domain, "/") && !strings.ContainsAny(domain, "?#") && !hasSpace(domain)
+	host, _, _ := strings.Cut(domain, "/")
+	if host == "" || strings.HasPrefix(host, ".") || strings.HasSuffix(host, ".") {
+		return false
+	}
+	for _, c := range host {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') && c != '.' && c != '-' {
+			return false
+		}
+	}
+	return !strings.HasSuffix(domain, "/") && !strings.ContainsAny(domain, "?#") && !hasSpace(domain)
 }
 
 func hasSpace(s string) bool {
