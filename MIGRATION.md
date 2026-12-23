@@ -100,7 +100,8 @@ Set `Domain` to avoid both.
   `/staticcheck` or `/static-logo.png`. If you used it as a prefix of file names,
   move the files to a directory.
 - With the URL path `/static`, a request for `/static` is redirected to
-  `/static/`.
+  `/static/`. With the URL path `/static/`, a request for `/static` still goes to
+  the package `static`, as in v1.
 
 ### Module proxy
 With `VCS("mod")` the `go-import` tag has only `VCSURL`, without a trailing
