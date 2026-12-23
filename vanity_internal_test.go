@@ -47,3 +47,64 @@ func TestNoListingWhenIndexPageVanishes(t *testing.T) {
 		t.Errorf("expected no file names, but got %q", body)
 	}
 }
+
+// countingFS counts the files that are open.
+type countingFS struct {
+	http.FileSystem
+	open int
+}
+
+func (c *countingFS) Open(name string) (http.File, error) {
+	f, err := c.FileSystem.Open(name)
+	if err != nil {
+		return nil, err
+	}
+	c.open++
+	return &countedFile{File: f, fs: c}, nil
+}
+
+type countedFile struct {
+	http.File
+	fs *countingFS
+}
+
+func (f *countedFile) Close() error {
+	f.fs.open--
+	return f.File.Close()
+}
+
+func TestNoListingClosesFiles(t *testing.T) {
+	dir := t.TempDir()
+	for _, name := range []string{"page/index.html", "odd/index.html/file", "files/file"} {
+		name = filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, nil, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	files := &countingFS{FileSystem: http.Dir(dir)}
+	server := http.FileServer(noListing{files})
+	tests := []struct {
+		path   string
+		status int
+	}{
+		{path: "/page/", status: http.StatusOK},
+		{path: "/files/file", status: http.StatusOK},
+		{path: "/files/", status: http.StatusNotFound},
+		{path: "/odd/", status: http.StatusNotFound},
+		{path: "/missing", status: http.StatusNotFound},
+	}
+	for _, test := range tests {
+		rec := httptest.NewRecorder()
+		server.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, test.path, nil))
+		if rec.Code != test.status {
+			t.Errorf("%s: expected response status %v, but got %v", test.path, test.status, rec.Code)
+		}
+		if files.open != 0 {
+			t.Errorf("%s: expected all files to be closed, but %d are open", test.path, files.open)
+			files.open = 0
+		}
+	}
+}

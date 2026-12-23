@@ -55,12 +55,13 @@ fi
 version="${version#v}"
 tag="v${version}"
 
-# Semantic Versioning 2.0.0, e.g. 1.2.3, 1.2.3-rc.1, 1.2.3+build.5
+# Semantic Versioning 2.0.0, e.g. 1.2.3, 1.2.3-rc.1. Build metadata, such as
+# 1.2.3+build.5, is left out: the go command ignores tags that have it.
 SEMVER_NUM='(0|[1-9][0-9]*)'
 SEMVER_ID='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
-SEMVER_RE="^${SEMVER_NUM}\\.${SEMVER_NUM}\\.${SEMVER_NUM}(-${SEMVER_ID}(\\.${SEMVER_ID})*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
+SEMVER_RE="^${SEMVER_NUM}\\.${SEMVER_NUM}\\.${SEMVER_NUM}(-${SEMVER_ID}(\\.${SEMVER_ID})*)?$"
 if ! [[ "$version" =~ $SEMVER_RE ]]; then
-	die "version '$version' does not match the semver scheme 'X.Y.Z(-PRERELEASE)(+BUILD)'"
+	die "version '$version' does not match the semver scheme 'X.Y.Z(-PRERELEASE)', without build metadata"
 fi
 
 # The module path must end in /vN from major version 2 on, and only then:
@@ -79,9 +80,9 @@ if test "$module_suffix" != "$want_suffix"; then
 fi
 
 # GitHub shows a release as the latest one unless it is marked as a
-# pre-release. Build metadata may contain a hyphen, so leave it out.
+# pre-release.
 prerelease=false
-if [[ "${version%%+*}" == *-* ]]; then
+if [[ "$version" == *-* ]]; then
 	prerelease=true
 fi
 
@@ -134,7 +135,7 @@ fi
 # last final version.
 previous=""
 if ! $prerelease; then
-	final="v${version%%+*}"
+	final="$tag"
 	previous=$({ git tag --list --merged HEAD; echo "$final"; } |
 		grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -u -V |
 		awk -v final="$final" '$0 == final { print last } { last = $0 }')

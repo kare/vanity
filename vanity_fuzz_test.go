@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -56,6 +57,12 @@ func readRequest(target, host string) (r *http.Request, ok bool) {
 	return r, err == nil
 }
 
+// Hosts that an import path can begin with, but for the names of Windows devices.
+var (
+	validHost  = regexp.MustCompile(`^[a-z0-9]([a-z0-9.-]*[a-z0-9-])?$`)
+	deviceName = regexp.MustCompile(`^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)`)
+)
+
 func FuzzServeHTTP(f *testing.F) {
 	f.Add("/", "kkn.fi", false, false)
 	f.Add("/robots.txt", "kkn.fi", false, false)
@@ -64,7 +71,11 @@ func FuzzServeHTTP(f *testing.F) {
 	f.Add("/cmd/vanity?go-get=1", "", true, false)
 	f.Add("/%22%3E%3Cscript%3E?go-get=1", "kkn.fi", false, true)
 	f.Add("/a%23b/c%20d?go-get=1", "kkn.fi", false, false)
+	f.Add("/a/%2e%2e/%2e%2e/x", "kkn.fi", false, false)
 	f.Add("/a%3Fb", "kkn.fi", false, true)
+	f.Add("/vanity", "a:b:c", false, false)
+	f.Add("/vanity", "kkn.fi.:80", false, false)
+	f.Add("/vanity?go-get=1", "KKN.fi", false, false)
 	f.Add("//example.com/%2e%2e", "", false, true)
 	f.Add("/../vanity?go-get=1", "kkn.fi", false, false)
 	f.Add("/vanity?go-get=1", "", false, true)
@@ -72,11 +83,15 @@ func FuzzServeHTTP(f *testing.F) {
 	f.Add("http://%C3%A4%FF/vanity", "kkn.fi", false, false)
 	f.Fuzz(func(t *testing.T, target, host string, setDomain, gitHub bool) {
 		r, ok := readRequest(target, host)
-		if !ok {
+		// A path without a leading slash is possible only as "*".
+		if !ok || r.URL.Path != "" && !strings.HasPrefix(r.URL.Path, "/") {
 			t.Skip()
 		}
 		opts := []vanity.Option{vanity.VCSURL("https://vcs.example/kare")}
-		domain := (&url.URL{Host: r.Host}).Hostname()
+		domain := strings.TrimSuffix(strings.ToLower((&url.URL{Host: r.Host}).Hostname()), ".")
+		if !validHost.MatchString(domain) || deviceName.MatchString(domain) {
+			domain = ""
+		}
 		if setDomain {
 			domain = "kkn.fi"
 			opts = append(opts, vanity.Domain(domain))
@@ -98,6 +113,8 @@ func FuzzServeHTTP(f *testing.F) {
 		}
 		repo, _, _ := strings.Cut(strings.TrimLeft(path, "/"), "/")
 
+		hasDots := strings.Contains(path+"/", "/./") || strings.Contains(path+"/", "/../")
+
 		goTool := r.URL.Query().Get("go-get") == "1"
 		var wantCode int
 		switch {
@@ -107,7 +124,7 @@ func FuzzServeHTTP(f *testing.F) {
 			wantCode = http.StatusNotFound
 		case domain == "" && (goTool || !gitHub):
 			wantCode = http.StatusBadRequest
-		case repo == "" || repo == "." || repo == "..":
+		case repo == "" || repo == "." || repo == ".." || hasDots || len(strings.Fields("x"+repo+"x")) > 1:
 			wantCode = http.StatusNotFound
 		case goTool:
 			wantCode = http.StatusOK
@@ -124,8 +141,12 @@ func FuzzServeHTTP(f *testing.F) {
 				return
 			}
 			want := domain + prefix + repo + " git https://vcs.example/kare/" + url.PathEscape(repo)
-			if got := goImport(t, w.Body.String()); got != want {
+			got := goImport(t, w.Body.String())
+			if got != want {
 				t.Errorf("go-import is %q, want %q", got, want)
+			}
+			if len(strings.Fields(got)) != 3 {
+				t.Errorf("go-import %q does not have three fields", got)
 			}
 		case http.StatusTemporaryRedirect:
 			want := "https://pkg.go.dev/" + escapeNonASCII(domain) + r.URL.EscapedPath()

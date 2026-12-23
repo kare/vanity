@@ -1,3 +1,15 @@
+// Package vanity is an HTTP handler for Go vanity import paths. It answers the go
+// tool with a go-import meta tag that points to the source code repository, and
+// redirects browsers to the package documentation.
+//
+// The first component of the request path names the repository, so with the VCS
+// URL https://github.com/kare the import path kkn.fi/project/sub/package maps to
+// https://github.com/kare/project. Below /cmd/ it is the second component:
+// kkn.fi/cmd/tcpproxy maps to https://github.com/kare/tcpproxy. The path /cmd
+// alone maps to a repository named cmd.
+//
+// The go tool fetches import paths over HTTPS, unless the user has allowed plain
+// HTTP with GOINSECURE. Serve the handler over HTTPS or behind a proxy that does.
 package vanity
 
 import (
@@ -10,6 +22,7 @@ import (
 	"net/url"
 	"os"
 	"path"
+	"slices"
 	"strings"
 	"unicode"
 )
@@ -19,6 +32,7 @@ type (
 		log              Logger
 		vcs              string
 		vcsURL           string
+		vcsScheme        string // scheme of vcsURL in lower case
 		domain           string
 		moduleServerURL  string
 		gitHub           bool // moduleServerURL is GitHub, not a module server
@@ -28,11 +42,12 @@ type (
 	}
 	staticDir struct {
 		uRLPath string
-		path    string
-		fs      http.Handler
+		files   http.Handler // serves the directory at the root path
+		fs      http.Handler // serves the directory at uRLPath
 	}
-	// Option represents a functional option for configuring the vanity middleware.
-	Option func(http.Handler) error
+	// Option configures the handler that NewHandlerWithOptions returns. Options
+	// are made with the functions of this package, such as VCSURL.
+	Option func(*handler) error
 	// Logger describes functions available for logging purposes.
 	Logger interface {
 		Printf(format string, v ...any)
@@ -61,6 +76,10 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if r.URL.Path != "" && !strings.HasPrefix(r.URL.Path, "/") {
+		r = withLeadingSlash(r)
+	}
+
 	if h.static != nil && h.static.contains(r.URL.Path) {
 		if r.URL.Path == h.static.uRLPath && !strings.HasSuffix(r.URL.Path, "/") {
 			// Relative links in the index page resolve to the static files
@@ -81,7 +100,7 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if h.static != nil {
-			DefaultIndexPageHandler(h.static.path+"/index.html").ServeHTTP(w, r)
+			h.static.files.ServeHTTP(w, r)
 			return
 		}
 		http.NotFound(w, r)
@@ -89,14 +108,14 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if r.URL.Path == "/robots.txt" {
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		_, _ = fmt.Fprintf(w, "%s", h.robotsTxt)
 		return
 	}
 
 	domain := h.domain
 	if domain == "" {
-		// An import path cannot contain a port.
-		domain = (&url.URL{Host: r.Host}).Hostname()
+		domain = requestDomain(r.Host)
 	}
 	// The parameter is read from the URL, because FormValue would also read the
 	// request body.
@@ -145,6 +164,33 @@ func (h *handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	url := h.browserURL(domain, r.URL.EscapedPath(), repo)
 	http.Redirect(w, r, url, http.StatusTemporaryRedirect)
+}
+
+// withLeadingSlash returns a copy of r with a slash before the path, which
+// http.StripPrefix removes if its prefix ends with a slash.
+func withLeadingSlash(r *http.Request) *http.Request {
+	r2 := r.WithContext(r.Context())
+	u := *r.URL
+	u.Path = "/" + u.Path
+	if u.RawPath != "" {
+		u.RawPath = "/" + u.RawPath
+	}
+	r2.URL = &u
+	return r2
+}
+
+// requestDomain returns the domain in the Host header host. It is empty if an
+// import path cannot begin with it. Host names are not case sensitive, but
+// import paths are and have the host in lower case.
+func requestDomain(host string) string {
+	// An import path cannot contain a port.
+	domain := strings.ToLower((&url.URL{Host: host}).Hostname())
+	// A fully qualified name can end with a dot, but an import path has none.
+	domain = strings.TrimSuffix(domain, ".")
+	if strings.Contains(domain, "/") || !isImportPrefix(domain) {
+		return ""
+	}
+	return domain
 }
 
 // noListing is a file system for http.FileServer that hides the directories
@@ -203,7 +249,7 @@ func (s *staticDir) contains(path string) bool {
 
 // repoRoot splits a request path into the import path prefix ("/" or
 // "/cmd/") and the repository name, which is the first path component after
-// the prefix. ok is false when the path names no repository.
+// the prefix. ok is false when the path names no repository or has dot segments.
 func repoRoot(path string) (prefix, repo string, ok bool) {
 	prefix = "/"
 	const cmd = "/cmd/"
@@ -215,13 +261,23 @@ func repoRoot(path string) (prefix, repo string, ok bool) {
 	if len(components) == 0 {
 		return "", "", false
 	}
-	repo = components[0]
-	// Clients resolve dot segments in URLs, so these would lead to a parent
-	// of the repository instead of a repository.
-	if repo == "." || repo == ".." {
+	// Clients resolve dot segments in URLs, so these would lead to another
+	// package or to a parent of the repository.
+	if slices.Contains(components, ".") || slices.Contains(components, "..") {
 		return "", "", false
 	}
-	return prefix, repo, true
+	// The go tool splits the go-import tag at white space, and no repository of
+	// a Go package has it in its name.
+	if hasSpace(components[0]) {
+		return "", "", false
+	}
+	return prefix, components[0], true
+}
+
+// isCleanPath reports whether p, without one trailing slash, has no empty and no
+// dot elements. http.ServeMux redirects requests for other paths to a clean one.
+func isCleanPath(p string) bool {
+	return path.Clean(p) == strings.TrimSuffix(p, "/")
 }
 
 func pathComponents(path string) []string {
@@ -256,13 +312,9 @@ func stripSuffixSlash(s string) string {
 	return s
 }
 
-// Handler is an HTTP middleware that redirects browsers to Go module server
-// (pkg.go.dev or similar) or Go cmd line tool to VCS repository. Handler can
-// be configured by providing options. VCS repository is git by default. VCS
-// can be set with VCS(). Configurable Logger defaults to os.Stderr. Logger can
-// be configured with SetLogger(). Module server URL is https://pkg.go.dev/ and
-// it can be configured via ModuleServerURL() func.  VCSURL() func must be used
-// to set VCS repository URL (such as https://github.com/kare/); without it
+// NewHandlerWithOptions returns an HTTP handler that answers the go tool with a
+// go-import meta tag and redirects browsers to a Go module server or to the
+// package's repository. The option VCSURL is required. If an option is invalid,
 // NewHandlerWithOptions returns an error.
 func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	v := &handler{
@@ -282,20 +334,23 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	if v.vcsURL == "" {
 		return nil, errors.New("vanity: vcs url is not set")
 	}
+	// Checked here, because the options can be in any order.
+	if v.vcs == "mod" && v.vcsScheme != "http" && v.vcsScheme != "https" {
+		return nil, fmt.Errorf("vanity: vcs url %q is not an http or https url, which the version control type mod needs", v.vcsURL)
+	}
 	return v, nil
 }
 
-// VCS sets the version control type: git, hg, svn, bzr, fossil or mod. The type
-// mod means that the URL set with VCSURL is the address of a Go module proxy.
+// VCS sets the version control type: git, hg, svn, fossil or mod. The type mod
+// means that the URL set with VCSURL is the address of a Go module proxy.
 func VCS(vcs string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		switch vcs {
-		case "git", "hg", "svn", "bzr", "fossil", "mod":
+		case "git", "hg", "svn", "fossil", "mod":
 			v.vcs = vcs
 			return nil
 		default:
-			return fmt.Errorf("vanity: unknown version control type %q: want git, hg, svn, bzr, fossil or mod", vcs)
+			return fmt.Errorf("vanity: unknown version control type %q: want git, hg, svn, fossil or mod", vcs)
 		}
 	}
 }
@@ -308,6 +363,9 @@ func isImportPrefix(domain string) bool {
 	for i, elem := range strings.Split(domain, "/") {
 		isHost := i == 0
 		if elem == "" || strings.HasPrefix(elem, ".") || strings.HasSuffix(elem, ".") {
+			return false
+		}
+		if isReservedName(elem) {
 			return false
 		}
 		if isHost && strings.HasPrefix(elem, "-") {
@@ -325,6 +383,23 @@ func isImportPrefix(domain string) bool {
 	return true
 }
 
+// isReservedName reports whether the go tool refuses elem in a module path,
+// because Windows gives a special meaning to its part before the first dot: a
+// device, such as con, or a short file name, such as go~1.
+func isReservedName(elem string) bool {
+	short, _, _ := strings.Cut(strings.ToLower(elem), ".")
+	switch short {
+	case "con", "prn", "aux", "nul":
+		return true
+	}
+	if len(short) == 4 && (strings.HasPrefix(short, "com") || strings.HasPrefix(short, "lpt")) &&
+		'1' <= short[3] && short[3] <= '9' {
+		return true
+	}
+	i := strings.LastIndexByte(short, '~')
+	return i >= 0 && i < len(short)-1 && strings.Trim(short[i+1:], "0123456789") == ""
+}
+
 func hasSpace(s string) bool {
 	return strings.ContainsFunc(s, unicode.IsSpace)
 }
@@ -337,11 +412,11 @@ func addSuffixSlash(s string) string {
 }
 
 // VCSURL sets the VCS repository url address. It is required and must be an
-// absolute URL with a host, without a fragment and white space. The repository
-// name is appended to it, unless the version control type is mod.
+// absolute URL with a host, without a fragment and white space, and not a file
+// URL. The repository name is appended to it, unless the version control type is
+// mod, which needs an http or https URL.
 func VCSURL(vcsURL string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if vcsURL == "" {
 			return errors.New("vanity: vcs url is empty")
 		}
@@ -349,8 +424,12 @@ func VCSURL(vcsURL string) Option {
 		if err != nil {
 			return fmt.Errorf("vanity: vcs url: %w", err)
 		}
-		if u.Scheme == "" || u.Host == "" {
-			return fmt.Errorf("vanity: vcs url %q is not an absolute url", vcsURL)
+		if u.Scheme == "" || u.Hostname() == "" {
+			return fmt.Errorf("vanity: vcs url %q is not an absolute url with a host", vcsURL)
+		}
+		// The go tool refuses these in a go-import tag.
+		if u.Scheme == "file" {
+			return fmt.Errorf("vanity: vcs url %q is a file url", vcsURL)
 		}
 		// The repository name is appended to the URL, so it would end up in the
 		// fragment, which is not sent to the server.
@@ -362,22 +441,25 @@ func VCSURL(vcsURL string) Option {
 			return fmt.Errorf("vanity: vcs url %q has white space", vcsURL)
 		}
 		v.vcsURL = addSuffixSlash(vcsURL)
+		v.vcsScheme = u.Scheme
 		return nil
 	}
 }
 
 // Domain sets the hostname of the vanity server. Domain defaults to HTTP request
-// hostname without the port. Without either, requests that need the domain get
-// 400 Bad Request.
+// hostname in lower case and without the port. An empty domain means the default
+// too. If the request has no hostname that an import path can begin with, such as
+// an IPv6 address, requests that need the domain get 400 Bad Request.
 //
 // The domain must be a host name with only lower case ASCII letters, digits,
 // dots and hyphens, without a scheme and a port. Write an internationalized name
 // in Punycode. The domain can have a path, such as example.com/go, when the
 // handler is mounted under that path with http.StripPrefix. The path can have
-// ASCII letters, digits and the characters - . _ ~ but no trailing slash.
+// ASCII letters, digits and the characters - . _ ~ but no trailing slash. Names
+// that the go tool refuses because of Windows, such as con and go~1, are not
+// allowed.
 func Domain(domain string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if domain != "" && !isImportPrefix(domain) {
 			return fmt.Errorf("vanity: invalid domain %q: want a lower case host name, optionally with a path, such as example.com or example.com/go", domain)
 		}
@@ -388,8 +470,7 @@ func Domain(domain string) Option {
 
 // Log sets the logger used by vanity package's error logger. It must not be nil.
 func Log(l Logger) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if l == nil {
 			return errors.New("vanity: logger is nil")
 		}
@@ -402,10 +483,10 @@ func Log(l Logger) Option {
 // are redirected to the package's import path under the address, or to the
 // package's repository if the host is github.com or www.github.com. If
 // moduleServerURL is empty, the default https://pkg.go.dev/ is used. Otherwise
-// it must be an absolute http or https URL without a query or a fragment.
+// it must be an absolute http or https URL with a host, without a query, a
+// fragment and white space.
 func ModuleServerURL(moduleServerURL string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if moduleServerURL == "" {
 			v.moduleServerURL = mPkgGoDev
 			v.gitHub = false
@@ -415,13 +496,16 @@ func ModuleServerURL(moduleServerURL string) Option {
 		if err != nil {
 			return fmt.Errorf("vanity: module server url: %w", err)
 		}
-		if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return fmt.Errorf("vanity: module server url %q is not an absolute http or https url", moduleServerURL)
+		if (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+			return fmt.Errorf("vanity: module server url %q is not an absolute http or https url with a host", moduleServerURL)
 		}
 		// The import path is appended to the URL, so it would end up in the
 		// query or the fragment.
 		if strings.ContainsAny(moduleServerURL, "?#") {
 			return fmt.Errorf("vanity: module server url %q has a query or a fragment", moduleServerURL)
+		}
+		if hasSpace(moduleServerURL) {
+			return fmt.Errorf("vanity: module server url %q has white space", moduleServerURL)
 		}
 		v.moduleServerURL = addSuffixSlash(moduleServerURL)
 		v.gitHub = isGitHub(u)
@@ -437,14 +521,18 @@ var ErrNotReadable = errors.New("vanity: static dir path directory is not readab
 // system path of the directory. URLPath is the URL path to serve it under: both
 // "/static" and "/static/" serve the files below /static/, and neither matches
 // /staticcheck. Only "/static" also redirects the path /static to /static/.
-// URLPath must begin with a slash and must not be the root "/". The files of a
-// directory are not listed: without index.html it gets 404 Not Found.
+// URLPath must begin with a slash, must not be the root "/" and must not have
+// empty or dot elements, as in "/a//b" and "/a/../b". The files of a directory
+// are not listed: without index.html it gets 404 Not Found. Symbolic links are
+// followed, also out of the directory, as in http.Dir.
 func StaticDir(path, URLPath string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		// Request paths begin with a slash, and the root would hide all packages.
 		if !strings.HasPrefix(URLPath, "/") || strings.Trim(URLPath, "/") == "" {
 			return fmt.Errorf("vanity: static dir url path %q is not a path below /", URLPath)
+		}
+		if !isCleanPath(URLPath) {
+			return fmt.Errorf("vanity: static dir url path %q has an empty or a dot element", URLPath)
 		}
 		info, err := os.Stat(path)
 		if err != nil {
@@ -461,8 +549,8 @@ func StaticDir(path, URLPath string) Option {
 		}
 		server := http.FileServer(noListing{http.Dir(path)})
 		v.static = &staticDir{
-			path:    path,
 			uRLPath: URLPath,
+			files:   server,
 			fs:      http.StripPrefix(URLPath, server),
 		}
 		return nil
@@ -472,15 +560,16 @@ func StaticDir(path, URLPath string) Option {
 // IndexPageHandler sets a handler for index.html page. It gets GET and HEAD
 // requests.
 func IndexPageHandler(index http.Handler) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		v.indexPageHandler = index
 		return nil
 	}
 }
 
-// DefaultRobotsTxt is the default value for /robots.txt file.
-var DefaultRobotsTxt = `user-agent: *
+// DefaultRobotsTxt is the default value for /robots.txt file. It allows only the
+// front page and the files below /.static/: set another value with RobotsTxt if
+// StaticDir uses another URL path.
+const DefaultRobotsTxt = `user-agent: *
 Allow: /$
 Allow: /.static/*$
 Disallow: /`
@@ -488,8 +577,7 @@ Disallow: /`
 // RobotsTxt takes in a value for robots.txt. Without this option, or if value
 // is empty, the value of `DefaultRobotsTxt` is used.
 func RobotsTxt(robotsTxt string) Option {
-	return func(h http.Handler) error {
-		v := h.(*handler)
+	return func(v *handler) error {
 		if robotsTxt != "" {
 			v.robotsTxt = robotsTxt
 		} else {

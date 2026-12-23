@@ -159,6 +159,10 @@ func TestDomainOptionBrowserGoDoc(t *testing.T) {
 }
 
 func TestIndexPageNotFound(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
 	tests := []struct {
 		name string
 		url  string
@@ -181,7 +185,7 @@ func TestIndexPageNotFound(t *testing.T) {
 			srv, err := vanity.NewHandlerWithOptions(
 				vanity.VCSURL("https://github.com/kare"),
 				vanity.Log(log.New(io.Discard, "", 0)),
-				vanity.StaticDir("/tmp", "/.static/"),
+				vanity.StaticDir(dir, "/.static/"),
 			)
 			if err != nil {
 				t.Error(err)
@@ -390,15 +394,14 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 	}{
 		{"pkg.go.dev question mark", "/proj%3Fa=b/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%3Fa=b/x"},
 		{"pkg.go.dev hash", "/proj%23a/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%23a/x"},
-		{"pkg.go.dev space", "/proj%20a/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%20a/x"},
+		{"pkg.go.dev space", "/proj/a%20x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj/a%20x"},
 		{"pkg.go.dev slash", "/proj%2Fa/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%2Fa/x"},
 		{"custom question mark", "/proj%3Fa=b/x", custom, "https://docs.example.com/go/kkn.fi/proj%3Fa=b/x"},
 		{"custom hash", "/proj%23a/x", custom, "https://docs.example.com/go/kkn.fi/proj%23a/x"},
-		{"custom space", "/proj%20a/x", custom, "https://docs.example.com/go/kkn.fi/proj%20a/x"},
+		{"custom space", "/proj/a%20x", custom, "https://docs.example.com/go/kkn.fi/proj/a%20x"},
 		{"custom slash", "/proj%2Fa/x", custom, "https://docs.example.com/go/kkn.fi/proj%2Fa/x"},
 		{"github question mark", "/proj%3Fa=b/x", github, "https://github.com/kare/proj%3Fa=b"},
 		{"github hash", "/proj%23a/x", github, "https://github.com/kare/proj%23a"},
-		{"github space", "/proj%20a/x", github, "https://github.com/kare/proj%20a"},
 		// The repository is the first component of the decoded path, so an
 		// escaped slash ends its name.
 		{"github slash", "/proj%2Fa/x", github, "https://github.com/kare/proj"},
@@ -406,8 +409,7 @@ func TestBrowserRedirectEscapesPath(t *testing.T) {
 		{"pkg.go.dev percent sign", "/proj%253Fa/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%253Fa/x"},
 		{"github percent sign", "/proj%253Fa/x", github, "https://github.com/kare/proj%253Fa"},
 		// A line break must not reach the header.
-		{"pkg.go.dev line break", "/proj%0d%0aX:y/x", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj%0d%0aX:y/x"},
-		{"github line break", "/proj%0d%0aX:y/x", github, "https://github.com/kare/proj%0D%0AX:y"},
+		{"pkg.go.dev line break", "/proj/%0d%0aX:y", pkgGoDev, "https://pkg.go.dev/kkn.fi/proj/%0d%0aX:y"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -456,6 +458,19 @@ func TestDomainFromHost(t *testing.T) {
 		{name: "go tool", host: "kkn.fi", path: goTool, status: http.StatusOK, body: tag},
 		{name: "go tool with port", host: "kkn.fi:8080", path: goTool, status: http.StatusOK, body: tag},
 		{name: "go tool without host", path: goTool, status: http.StatusBadRequest},
+		{name: "browser, upper case", host: "KKN.fi", path: browser, status: http.StatusTemporaryRedirect, location: "https://pkg.go.dev/kkn.fi/project/sub"},
+		{name: "go tool, upper case", host: "KKN.fi:8080", path: goTool, status: http.StatusOK, body: tag},
+		{name: "browser, trailing dot", host: "kkn.fi.", path: browser, status: http.StatusTemporaryRedirect, location: "https://pkg.go.dev/kkn.fi/project/sub"},
+		{name: "go tool, trailing dot and port", host: "kkn.fi.:8080", path: goTool, status: http.StatusOK, body: tag},
+		{name: "browser, two trailing dots", host: "kkn.fi..", path: browser, status: http.StatusBadRequest},
+		{name: "browser, only a dot", host: ".", path: browser, status: http.StatusBadRequest},
+		{name: "browser, two ports", host: "a:b:c", path: browser, status: http.StatusBadRequest},
+		{name: "go tool, two ports", host: "a:b:c", path: goTool, status: http.StatusBadRequest},
+		{name: "browser, dots", host: "..", path: browser, status: http.StatusBadRequest},
+		{name: "browser, slash", host: "kkn.fi/x", path: browser, status: http.StatusBadRequest},
+		{name: "go tool, IPv6 address", host: "[::1]:8080", path: goTool, status: http.StatusBadRequest},
+		{name: "go tool, IPv4 address", host: "127.0.0.1:8080", path: "/x?go-get=1", status: http.StatusOK, body: `<meta name="go-import" content="127.0.0.1/x git https://github.com/kare/x">`},
+		{name: "go tool, markup", host: `evil.example"><script>alert(1)</script>`, path: goTool, status: http.StatusBadRequest},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -618,6 +633,9 @@ func TestVCSURLValidation(t *testing.T) {
 		{name: "without scheme, port", value: "localhost:8080/kare"},
 		{name: "without host", value: "https:///kare"},
 		{name: "host without scheme", value: "//github.com/kare"},
+		{name: "port without host", value: "https://:443/kare"},
+		{name: "file", value: "file://example.com/kare"},
+		{name: "file, upper case", value: "FILE://example.com/kare"},
 		{name: "path only", value: "/"},
 		{name: "scp syntax", value: "git@github.com:kare"},
 		{name: "IPv6 host without brackets", value: "http://::1/kare"},
@@ -645,6 +663,32 @@ func TestVCSURLValidation(t *testing.T) {
 	}
 }
 
+func TestModuleProxyURLValidation(t *testing.T) {
+	tests := []struct {
+		name  string
+		opts  []vanity.Option
+		valid bool
+	}{
+		{name: "https", opts: []vanity.Option{vanity.VCS("mod"), vanity.VCSURL("https://proxy.example.com")}, valid: true},
+		{name: "http, upper case", opts: []vanity.Option{vanity.VCS("mod"), vanity.VCSURL("HTTP://proxy.example.com")}, valid: true},
+		{name: "ssh", opts: []vanity.Option{vanity.VCS("mod"), vanity.VCSURL("ssh://git@example.com/kare")}},
+		{name: "ssh, type last", opts: []vanity.Option{vanity.VCSURL("ssh://git@example.com/kare"), vanity.VCS("mod")}},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+
+			_, err := vanity.NewHandlerWithOptions(test.opts...)
+			if test.valid && err != nil {
+				t.Errorf("expected a valid URL, but got error: %v", err)
+			}
+			if !test.valid && err == nil {
+				t.Error("expected an error")
+			}
+		})
+	}
+}
+
 func TestVCSValidation(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -654,7 +698,7 @@ func TestVCSValidation(t *testing.T) {
 		{name: "git", value: "git", valid: true},
 		{name: "hg", value: "hg", valid: true},
 		{name: "svn", value: "svn", valid: true},
-		{name: "bzr", value: "bzr", valid: true},
+		{name: "bzr", value: "bzr"},
 		{name: "fossil", value: "fossil", valid: true},
 		{name: "mod", value: "mod", valid: true},
 		{name: "empty", value: ""},
@@ -709,6 +753,13 @@ func TestDomainValidation(t *testing.T) {
 		{name: "fragment in path", value: "example.com/go#x"},
 		{name: "escape in path", value: "example.com/a%20b"},
 		{name: "not ASCII in path", value: "example.com/\u00e9"},
+		{name: "Windows device in path", value: "example.com/con"},
+		{name: "Windows device with extension in path", value: "example.com/AUX.x"},
+		{name: "numbered Windows device in path", value: "example.com/lpt9"},
+		{name: "Windows device as host", value: "nul.example.com"},
+		{name: "Windows short name in path", value: "example.com/go~1"},
+		{name: "like a Windows device", value: "com.example.com/console/com0/com10", valid: true},
+		{name: "like a Windows short name", value: "example.com/~/go~/go~1x/a.b~1", valid: true},
 		{name: "leading dot", value: ".kkn.fi"},
 		{name: "trailing dot", value: "kkn.fi."},
 		{name: "user info", value: "kare@kkn.fi"},
@@ -749,6 +800,12 @@ func TestStaticDirURLPathValidation(t *testing.T) {
 		{name: "root", value: "/"},
 		{name: "only slashes", value: "//"},
 		{name: "without leading slash", value: "static"},
+		{name: "name with dots", value: "/.static/a..b", valid: true},
+		{name: "two leading slashes", value: "//static"},
+		{name: "two trailing slashes", value: "/static//"},
+		{name: "empty element", value: "/a//b"},
+		{name: "dot element", value: "/static/."},
+		{name: "dot dot element", value: "/a/../b"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -818,13 +875,60 @@ func TestDomainWithPath(t *testing.T) {
 	}
 }
 
+func TestStripPrefix(t *testing.T) {
+	h, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.Domain("example.com/go"),
+		vanity.StaticDir("testdata", "/static"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		path     string
+		status   int
+		location string
+		body     string
+	}{
+		{path: "/go/", status: http.StatusOK, body: "<p>homepage</p>"},
+		{path: "/go/foo/bar", status: http.StatusTemporaryRedirect, location: "https://pkg.go.dev/example.com/go/foo/bar"},
+		{path: "/go/foo/a%2Fb", status: http.StatusTemporaryRedirect, location: "https://pkg.go.dev/example.com/go/foo/a%2Fb"},
+		{path: "/go/foo/bar?go-get=1", status: http.StatusOK, body: `content="example.com/go/foo git https://github.com/kare/foo"`},
+		{path: "/go/cmd/x?go-get=1", status: http.StatusOK, body: `content="example.com/go/cmd/x git https://github.com/kare/x"`},
+		{path: "/go/robots.txt", status: http.StatusOK, body: vanity.DefaultRobotsTxt},
+		{path: "/go/static", status: http.StatusMovedPermanently, location: "static/"},
+		{path: "/go/static/", status: http.StatusOK, body: "<p>homepage</p>"},
+	}
+	for _, prefix := range []string{"/go", "/go/"} {
+		mux := http.NewServeMux()
+		mux.Handle("/go/", http.StripPrefix(prefix, h))
+		for _, test := range tests {
+			t.Run(prefix+" "+test.path, func(t *testing.T) {
+				rec := httptest.NewRecorder()
+				req := httptest.NewRequest(http.MethodGet, "https://example.com"+test.path, nil)
+				mux.ServeHTTP(rec, req)
+				if rec.Code != test.status {
+					t.Errorf("expected response status %v, but got %v", test.status, rec.Code)
+				}
+				if location := rec.Header().Get("Location"); location != test.location {
+					t.Errorf("expected location %q, but got %q", test.location, location)
+				}
+				if body := rec.Body.String(); !strings.Contains(body, test.body) {
+					t.Errorf("expected body to contain %q, but got %q", test.body, body)
+				}
+			})
+		}
+	}
+}
+
 func TestOptionErrorsNameValidValues(t *testing.T) {
 	tests := []struct {
 		name string
 		opt  vanity.Option
 		want string
 	}{
-		{name: "vcs", opt: vanity.VCS("cvs"), want: "want git, hg, svn, bzr, fossil or mod"},
+		{name: "vcs", opt: vanity.VCS("cvs"), want: "want git, hg, svn, fossil or mod"},
 		{name: "domain", opt: vanity.Domain("https://kkn.fi"), want: "want a lower case host name, optionally with a path, such as example.com or example.com/go"},
 	}
 	for _, test := range tests {
@@ -850,6 +954,9 @@ func TestModuleServerURLInvalid(t *testing.T) {
 		{name: "without scheme", moduleServer: "docs.example.com"},
 		{name: "unsupported scheme", moduleServer: "ftp://docs.example.com"},
 		{name: "without host", moduleServer: "https://"},
+		{name: "port without host", moduleServer: "https://:443/"},
+		{name: "space in path", moduleServer: "https://docs.example.com/a b"},
+		{name: "trailing space", moduleServer: "https://docs.example.com/ "},
 		{name: "path only", moduleServer: "/"},
 		{name: "query", moduleServer: "https://docs.example.com/?x=1"},
 		{name: "fragment", moduleServer: "https://docs.example.com/#top"},
@@ -898,6 +1005,15 @@ func TestPathWithoutRepository(t *testing.T) {
 		{name: "browser escaped dot dot, github", path: "/%2e%2e/x", moduleServer: "https://github.com/kare"},
 		{name: "browser escaped dot dot and slash, github", path: "/%2e%2e%2fx", moduleServer: "https://github.com/kare"},
 		{name: "browser cmd dot dot, github", path: "/cmd/../x", moduleServer: "https://github.com/kare"},
+		{name: "browser dot dot after repository", path: "/a/../../x"},
+		{name: "browser escaped dot dot after repository", path: "/a/%2e%2e/%2e%2e/x", moduleServer: "https://docs.example.com/go"},
+		{name: "browser escaped slash and dot dot, github", path: "/a%2F..%2Fx", moduleServer: "https://github.com/kare"},
+		{name: "browser dot at the end", path: "/a/."},
+		{name: "go tool dot dot after repository", path: "/a/../x?go-get=1"},
+		{name: "browser space", path: "/%20x"},
+		{name: "browser line break, github", path: "/proj%0d%0aX:y/x", moduleServer: "https://github.com/kare"},
+		{name: "go tool space", path: "/%20x?go-get=1"},
+		{name: "go tool no-break space, cmd", path: "/cmd/a%C2%A0b?go-get=1"},
 		{name: "go tool dot", path: "/./x?go-get=1"},
 		{name: "go tool dot dot", path: "/../x?go-get=1"},
 		{name: "go tool escaped dot dot", path: "/%2e%2e/x?go-get=1"},
@@ -1090,16 +1206,10 @@ func TestGoToolEscapesMetaTag(t *testing.T) {
 	tests := []struct {
 		name string
 		url  string
-		host string
 	}{
 		{
 			name: "path",
 			url:  `https://kkn.fi/x%22%3E%3Cscript%3Ealert(1)%3C/script%3E?go-get=1`,
-		},
-		{
-			name: "host header",
-			url:  "https://kkn.fi/vanity?go-get=1",
-			host: `evil.example"><script>alert(1)</script>`,
 		},
 	}
 	for _, test := range tests {
@@ -1115,9 +1225,6 @@ func TestGoToolEscapesMetaTag(t *testing.T) {
 			}
 			rec := httptest.NewRecorder()
 			req := httptest.NewRequest(http.MethodGet, test.url, nil)
-			if test.host != "" {
-				req.Host = test.host
-			}
 			srv.ServeHTTP(rec, req)
 			res := rec.Result()
 			body, _ := io.ReadAll(res.Body)
@@ -1593,6 +1700,35 @@ func TestStaticDirDoesNotListDirectories(t *testing.T) {
 	}
 }
 
+func TestIndexPageDoesNotListDirectory(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.Chmod(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "index.html"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "index.html", "secret.txt"), nil, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	srv, err := vanity.NewHandlerWithOptions(
+		vanity.VCSURL("https://github.com/kare"),
+		vanity.StaticDir(dir, "/static/"),
+		vanity.Log(log.New(io.Discard, "", 0)),
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rec := httptest.NewRecorder()
+	srv.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, addr+"/", nil))
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("expected response status %v, but got %v", http.StatusNotFound, rec.Code)
+	}
+	if body := rec.Body.String(); strings.Contains(body, "secret.txt") {
+		t.Errorf("expected no file names, but got %q", body)
+	}
+}
+
 func TestStaticDirHidesDirectoryWithoutIndex(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.Mkdir(filepath.Join(dir, "files"), 0o755); err != nil {
@@ -1662,7 +1798,6 @@ func TestStaticDirRedirectsToSlash(t *testing.T) {
 		{name: "escaped", urlPath: "/a b?", path: "/a%20b%3F", location: "a%20b%3F/"},
 		{name: "escaped query", urlPath: "/static", path: "/static?x=a%0d%0ab&y=//example.com", location: "static/?x=a%0d%0ab&y=//example.com"},
 		{name: "escaped letter", urlPath: "/static", path: "/%73tatic", location: "static/"},
-		{name: "not a host", urlPath: "//example.com", path: "//example.com", location: "example.com/"},
 		{name: "not a scheme", urlPath: "/a:b", path: "/a:b", location: "./a:b/"},
 	}
 	for _, test := range tests {
@@ -1703,6 +1838,10 @@ func TestRobotsTxt(t *testing.T) {
 			name:  "GET custom /robots.txt",
 			value: `robots are here`,
 		},
+		{
+			name:  "GET /robots.txt that looks like HTML",
+			value: `<!-- robots are here -->`,
+		},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -1721,6 +1860,9 @@ func TestRobotsTxt(t *testing.T) {
 			res := rec.Result()
 			if res.StatusCode != http.StatusOK {
 				t.Errorf("%v: expected response status 200, but got %v", test.name, res.StatusCode)
+			}
+			if ct := res.Header.Get("Content-Type"); ct != "text/plain; charset=utf-8" {
+				t.Errorf("expected plain text content type, but got %q", ct)
 			}
 
 			body, _ := io.ReadAll(res.Body)
@@ -1749,7 +1891,7 @@ func TestRobotsTxtDefaultWithoutOption(t *testing.T) {
 	}
 }
 
-func ExampleHandler() {
+func ExampleNewHandlerWithOptions() {
 	errorLog := log.New(os.Stderr, "vanity: ", log.Ldate|log.Ltime|log.LUTC)
 	srv, err := vanity.NewHandlerWithOptions(
 		vanity.ModuleServerURL("https://pkg.go.dev"),
@@ -1761,7 +1903,7 @@ func ExampleHandler() {
 		vanity.IndexPageHandler(vanity.DefaultIndexPageHandler("testdata/index.html")),
 	)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error while running vanity handler options: %v", err)
+		log.Fatal(err)
 	}
 	http.Handle("/", srv)
 	// Output:
