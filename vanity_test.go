@@ -654,7 +654,7 @@ func TestVCSValidation(t *testing.T) {
 		{name: "git", value: "git", valid: true},
 		{name: "hg", value: "hg", valid: true},
 		{name: "svn", value: "svn", valid: true},
-		{name: "bzr", value: "bzr", valid: true},
+		{name: "bzr", value: "bzr"},
 		{name: "fossil", value: "fossil", valid: true},
 		{name: "mod", value: "mod", valid: true},
 		{name: "empty", value: ""},
@@ -824,7 +824,7 @@ func TestOptionErrorsNameValidValues(t *testing.T) {
 		opt  vanity.Option
 		want string
 	}{
-		{name: "vcs", opt: vanity.VCS("cvs"), want: "want git, hg, svn, bzr, fossil or mod"},
+		{name: "vcs", opt: vanity.VCS("cvs"), want: "want git, hg, svn, fossil or mod"},
 		{name: "domain", opt: vanity.Domain("https://kkn.fi"), want: "want a lower case host name, optionally with a path, such as example.com or example.com/go"},
 	}
 	for _, test := range tests {

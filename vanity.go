@@ -286,16 +286,16 @@ func NewHandlerWithOptions(opts ...Option) (http.Handler, error) {
 	return v, nil
 }
 
-// VCS sets the version control type: git, hg, svn, bzr, fossil or mod. The type
-// mod means that the URL set with VCSURL is the address of a Go module proxy.
+// VCS sets the version control type: git, hg, svn, fossil or mod. The type mod
+// means that the URL set with VCSURL is the address of a Go module proxy.
 func VCS(vcs string) Option {
 	return func(v *handler) error {
 		switch vcs {
-		case "git", "hg", "svn", "bzr", "fossil", "mod":
+		case "git", "hg", "svn", "fossil", "mod":
 			v.vcs = vcs
 			return nil
 		default:
-			return fmt.Errorf("vanity: unknown version control type %q: want git, hg, svn, bzr, fossil or mod", vcs)
+			return fmt.Errorf("vanity: unknown version control type %q: want git, hg, svn, fossil or mod", vcs)
 		}
 	}
 }

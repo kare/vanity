@@ -73,7 +73,7 @@ passed to [`NewHandlerWithOptions`](https://pkg.go.dev/kkn.fi/vanity/v2#NewHandl
   such as `https://github.com/kare` or `ssh://git@github.com/kare`, without a
   fragment.
 - [`VCS`](https://pkg.go.dev/kkn.fi/vanity/v2#VCS) sets the version control system:
-  `git`, `hg`, `svn`, `bzr`, `fossil` or `mod`. Defaults to `git`. With `mod`,
+  `git`, `hg`, `svn`, `fossil` or `mod`. Defaults to `git`. With `mod`,
   `VCSURL` is the address of a
   [Go module proxy](https://go.dev/ref/mod#serving-from-proxy), and the
   repository name is not appended to it.
