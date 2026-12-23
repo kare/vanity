@@ -4,7 +4,7 @@ set -e -u -o pipefail
 
 REMOTE="${REMOTE:-origin}"
 BRANCH="${BRANCH:-main}"
-MODULE="kkn.fi/vanity"
+MODULE=$(awk '$1 == "module" { print $2; exit }' "$(dirname "$0")/go.mod")
 NAME=$(basename "$0")
 
 function usage() {
@@ -49,6 +49,21 @@ SEMVER_ID='(0|[1-9][0-9]*|[0-9]*[a-zA-Z-][0-9a-zA-Z-]*)'
 SEMVER_RE="^${SEMVER_NUM}\\.${SEMVER_NUM}\\.${SEMVER_NUM}(-${SEMVER_ID}(\\.${SEMVER_ID})*)?(\\+[0-9a-zA-Z-]+(\\.[0-9a-zA-Z-]+)*)?$"
 if ! [[ "$version" =~ $SEMVER_RE ]]; then
 	die "version '$version' does not match the semver scheme 'X.Y.Z(-PRERELEASE)(+BUILD)'"
+fi
+
+# The module path must end in /vN from major version 2 on, and only then:
+# https://go.dev/ref/mod#major-version-suffixes
+major="${version%%.*}"
+want_suffix=""
+if test "$major" -ge 2; then
+	want_suffix="/v${major}"
+fi
+module_suffix=""
+if [[ "$MODULE" =~ /v[0-9]+$ ]]; then
+	module_suffix="${BASH_REMATCH[0]}"
+fi
+if test "$module_suffix" != "$want_suffix"; then
+	die "version '$version' needs the module path '${MODULE%"$module_suffix"}${want_suffix}', but go.mod has '$MODULE'"
 fi
 
 # The GitHub release is created with the GitHub CLI; check it before tagging.
